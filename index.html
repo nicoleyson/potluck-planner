@@ -55,7 +55,7 @@
       <header class="event cover">
         <div class="event-in">
           <h1>Potluck <br>Planner</h1>
-          <p class="cover-line">Plan the food together, so nobody doubles up on potato salad.</p>
+          <p class="cover-line">Plan the food together.</p>
         </div>
         <svg class="pot" aria-hidden="true" viewBox="0 0 200 200"><use href="#pot-art"/></svg>
       </header>
@@ -126,6 +126,7 @@
           <h1 id="ev-name"></h1>
           <p id="ev-when" class="when"></p>
           <p id="ev-place" class="where"></p>
+          <p id="ev-host" class="where"></p>
           <p id="cal-row" class="cal" hidden><button id="cal-btn" class="link" type="button">Add to calendar</button></p>
           <p id="ev-note" class="note"></p>
           <div id="rsvp" class="rsvp" role="group" aria-label="Your reply"></div>
@@ -134,6 +135,7 @@
             <button id="bring-btn" class="btn primary" type="button">Bring a dish</button>
             <button id="assign-btn" class="btn" type="button" hidden>Assign a dish</button>
             <button id="host-btn" class="btn" type="button" hidden>Edit potluck details</button>
+            <button id="invite-btn" class="btn" type="button" hidden>Invite people</button>
           </div>
         </div>
         <svg class="pot" aria-hidden="true" viewBox="0 0 200 200"><use href="#pot-art"/></svg>
@@ -154,6 +156,7 @@
           <div id="people-rest"></div>
           <div class="people-actions">
             <button id="group-btn" class="btn small" type="button">Coming as a family or group?</button>
+            <button id="guest-btn" class="btn small" type="button" hidden>Add someone who isn't on the site</button>
             <button id="people-manage" class="btn small" type="button" hidden>Remove someone</button>
           </div>
         </section>
@@ -287,6 +290,9 @@
         <label>Who's hosting?
           <select name="owner"></select>
         </label>
+        <label id="hostname-wrap" hidden>Host's name
+          <input name="hostname" maxlength="60" autocomplete="off" placeholder="Auntie Rosa">
+        </label>
         <p id="owner-note" class="notice small" hidden></p>
         <p class="legend-2">Co-hosts</p>
         <p class="hint">Hosts and co-hosts can edit these details, request and assign dishes, change anyone's dish and remove people. Only you, the admin, can pick them.</p>
@@ -315,6 +321,43 @@
   </dialog>
 
   <!-- Add the potluck to a calendar -->
+  <dialog id="guest-dialog" aria-labelledby="guest-title">
+    <form id="guest-form" class="stack">
+      <h2 id="guest-title">Add someone</h2>
+      <p>For anyone who's coming but won't use the site. They count in "Who's in", and you can put dishes down for them.</p>
+      <label>Their name
+        <input name="gname" required maxlength="40" autocomplete="off" placeholder="Grandma June">
+      </label>
+      <label>How many people is that?
+        <input name="gsize" type="number" min="1" max="30" value="1" inputmode="numeric">
+      </label>
+      <p id="guest-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="btn primary" type="submit">Add to the list</button>
+        <button id="guest-cancel" class="btn" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <div class="stack">
+      <h2 id="share-title">Invite people</h2>
+      <div class="seg" role="group" aria-label="Which message">
+        <button id="share-invite" class="btn small" type="button" aria-pressed="true">Invitation</button>
+        <button id="share-remind" class="btn small" type="button" aria-pressed="false">Reminder</button>
+      </div>
+      <label>Message, ready for the group chat
+        <textarea id="share-text" rows="9"></textarea>
+      </label>
+      <p class="hint">Change the wording if you like. The link works like a password, so only send it to guests.</p>
+      <div class="dialog-actions">
+        <button id="share-send" class="btn primary" type="button">Share</button>
+        <button id="share-copy" class="btn" type="button">Copy message</button>
+        <button id="share-close" class="btn" type="button">Close</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="cal-dialog" aria-labelledby="cal-title">
     <div class="stack">
       <h2 id="cal-title">Add to calendar</h2>

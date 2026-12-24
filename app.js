@@ -1,3 +1,6 @@
+// The potluck's rules live in logic.js, where they can be tested without a page.
+import * as L from './logic.js';
+
 // config.js holds this site's Firebase settings. It isn't in the repo: the deploy
 // builds it from repo secrets (see README). Without it the page runs in demo mode.
 async function loadConfig() {
@@ -103,7 +106,7 @@ const parseCode = (text) => (String(text || '').trim().toLowerCase().match(CODE_
 let db;
 let account;
 let code = '';
-let state = { meta: undefined, dishes: {}, members: {}, groups: {} };
+let state = { meta: undefined, dishes: {}, members: {}, groups: {}, guests: {} };
 let editing = null; // the dish being edited, or null when adding
 let rsvpStep = ''; // 'ask' while changing a reply, 'confirm' before dropping dishes
 let rsvpShown = '';
@@ -112,10 +115,8 @@ const isOwner = () => Boolean(state.meta && state.meta.uid === account.uid);
 // The host and any co-hosts can run the potluck. Only the host picks co-hosts.
 const isHost = () => isOwner() || Boolean(state.meta?.cohosts?.[account.uid]);
 // Whoever starts a potluck is its admin. They host it unless they pick someone else.
-const hostUid = () => state.meta.host || state.meta.uid;
-const roleOf = (uid) => (uid === hostUid() ? 'Host'
-  : uid === state.meta.uid ? 'Admin'
-  : state.meta.cohosts?.[uid] ? 'Co-host' : '');
+const hostUid = () => L.hostUid(state.meta);
+const roleOf = (uid) => L.roleOf(state.meta, uid);
 // Signed-in guests go by their Google name, so nobody is asked to type one.
 const myName = () => (account.name || account.email.split('@')[0] || 'Guest').slice(0, 40);
 
@@ -156,32 +157,12 @@ function renderAccount() {
 
 /* ---------- Derived data ---------- */
 
-function categories() {
-  return Object.entries(state.meta?.categories || {})
-    .map(([id, c]) => ({ id, name: c.name, want: Number(c.want) || 0, order: c.order || 0, ideas: c.ideas || '' }))
-    .sort((a, b) => a.order - b.order);
-}
 
 // A dish nobody has yet: the host asked for it, or someone handed it back.
-const isRequest = (dish) => !dish.uid && !dish.name;
+const isRequest = L.isRequest;
+const categories = () => L.categories(state.meta);
+const dishesByCategory = () => L.dishesByCategory(state.meta, state.dishes);
 
-function dishesByCategory() {
-  const cats = categories();
-  const known = new Set(cats.map((c) => c.id));
-  const groups = new Map(cats.map((c) => [c.id, []]));
-  const orphans = [];
-  Object.entries(state.dishes || {})
-    .map(([id, d]) => ({ id, ...d }))
-    .sort((a, b) => (a.ts || 0) - (b.ts || 0))
-    .forEach((d) => (known.has(d.cat) ? groups.get(d.cat) : orphans).push(d));
-  const list = cats.map((c) => ({ ...c, dishes: groups.get(c.id) }));
-  if (orphans.length) list.push({ id: '', name: 'Other', want: 0, dishes: orphans });
-  return list.map((g) => {
-    const taken = g.dishes.filter((d) => !isRequest(d)).length;
-    const requests = g.dishes.length - taken;
-    return { ...g, taken, open: Math.max(0, g.want - g.dishes.length), requests };
-  });
-}
 
 // The family or group a person is coming with, if any.
 function groupOf(uid) {
@@ -205,7 +186,7 @@ const myDishes = () => Object.entries(state.dishes || {})
   .map(([id, d]) => ({ id, ...d }));
 
 // "A", "A and B", "A, B and C".
-const listText = (items) => (items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+const listText = L.listText;
 
 // Every change to your own entry carries your name, so it is never left without one.
 function saveMe(fields = {}) {
@@ -234,32 +215,10 @@ function ideasFor(cat) {
     .slice(0, 8);
 }
 
-function whenText(ev) {
-  if (!ev.date) return '';
-  const [y, m, d] = ev.date.split('-').map(Number);
-  let text = new Date(y, m - 1, d).toLocaleDateString(undefined, {
-    weekday: 'long', month: 'long', day: 'numeric',
-  });
-  if (ev.time) {
-    const [h, min] = ev.time.split(':').map(Number);
-    text += ' at ' + new Date(y, m - 1, d, h, min).toLocaleTimeString(undefined, {
-      hour: 'numeric', minute: '2-digit',
-    });
-  }
-  return text;
-}
 
-function countdownText(ev) {
-  if (!ev.date) return '';
-  const [y, m, d] = ev.date.split('-').map(Number);
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const days = Math.round((new Date(y, m - 1, d) - today) / 86400000);
-  if (days < 0) return '';
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Tomorrow';
-  return `In ${days} days`;
-}
+
+const whenText = (ev) => L.whenText(ev);
+const countdownText = (ev) => L.countdownText(ev);
 
 /* ---------- Rendering the potluck ---------- */
 
@@ -281,23 +240,20 @@ function render() {
   $('ev-name').classList.toggle('long', ev.name.length > 36);
   $('ev-when').textContent = whenText(ev);
   $('ev-place').textContent = ev.place || '';
+  const hostedBy = L.hostName(ev, state.members);
+  $('ev-host').textContent = hostedBy ? `Hosted by ${hostedBy}` : '';
   $('ev-note').textContent = ev.note || '';
   const countdown = countdownText(ev);
   $('ev-countdown').textContent = countdown;
   $('ev-countdown').hidden = !countdown;
   $('host-btn').hidden = !isHost();
   $('assign-btn').hidden = !isHost();
+  $('invite-btn').hidden = !isHost();
   $('cal-row').hidden = !ev.date;
   renderRsvp();
 
   const groups = dishesByCategory();
-  const total = groups.reduce((n, g) => n + Math.max(g.want, g.dishes.length), 0);
-  const needed = groups.reduce((n, g) => n + g.open + g.requests, 0);
-  $('ev-summary').textContent =
-    total === 0 ? ''
-    : needed === 0 ? 'Every dish is covered. Extras are still welcome.'
-    : needed === 1 ? `1 of ${total} dishes still needed.`
-    : `${needed} of ${total} dishes still needed.`;
+  $('ev-summary').textContent = L.summaryText(groups);
 
   $('cats').replaceChildren(...groups.map(renderCategory));
   renderNeeds();
@@ -380,7 +336,7 @@ function renderDish(dish) {
 
 /* ---------- Dietary needs ---------- */
 
-const plural = (n, word, many = `${word}s`) => (n === 1 ? `1 ${word}` : `${n} ${many}`);
+const plural = L.plural;
 
 // Shows each need as a count (never a name) next to what on the list covers it.
 function renderNeeds() {
@@ -531,10 +487,9 @@ async function setRsvp(value, confirmed = false) {
 
 /* ---------- Who's in ---------- */
 
+
 function renderPeople() {
-  const people = Object.entries(state.members || {})
-    .map(([uid, m]) => ({ uid, ...m, name: m.name || 'Guest', group: groupOf(uid) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const who = L.whoIsComing(state);
   const host = isHost();
   const label = (p) => (p.uid === account.uid ? `${p.name} (you)` : p.name);
   const roleTag = (p) => (roleOf(p.uid) ? el('span', { class: 'role', text: roleOf(p.uid) }) : null);
@@ -542,46 +497,47 @@ function renderPeople() {
     ? el('img', { src: p.photo, alt: '', width: 28, height: 28, referrerpolicy: 'no-referrer' })
     : el('span', { class: 'initial', 'aria-hidden': 'true', text: p.name.charAt(0).toUpperCase() }));
   // Guests see what people are bringing. Only hosts see who has nothing down yet.
-  const bringing = (uids) => {
-    const names = Object.values(state.dishes || {})
-      .filter((d) => d.uid && uids.includes(d.uid))
-      .sort((a, b) => (a.ts || 0) - (b.ts || 0))
-      .map((d) => d.dish);
+  const bringing = (names) => {
     if (names.length) return el('span', { class: 'bringing', text: `Bringing ${listText(names)}` });
     return host ? el('span', { class: 'bringing none', text: 'Not bringing anything yet' }) : null;
   };
 
-  const coming = people.filter((p) => p.rsvp === 'yes');
-  const groups = new Map();
-  coming.filter((p) => p.group).forEach((p) => {
-    if (!groups.has(p.group.id)) groups.set(p.group.id, { ...p.group, people: [] });
-    groups.get(p.group.id).people.push(p);
-  });
-  const solo = coming.filter((p) => !p.group);
-  const sizeOf = (g) => Math.max(Number(g.size) || 1, g.people.length);
-  const headcount = solo.length + [...groups.values()].reduce((n, g) => n + sizeOf(g), 0);
-
-  $('people-count').textContent = headcount === 0 ? 'Nobody yet' : headcount === 1 ? '1 person' : `${headcount} people`;
+  $('people-count').textContent = L.headcountText(who.headcount);
   const rows = [
-    ...[...groups.values()].sort((a, b) => a.name.localeCompare(b.name)).map((g) =>
+    ...who.families.map((g) =>
       el('li', {},
-        el('span', { class: 'initial square', 'aria-hidden': 'true', text: String(sizeOf(g)) }),
+        el('span', { class: 'initial square', 'aria-hidden': 'true', text: String(g.count) }),
         el('span', { class: 'person-text' },
           el('strong', { text: g.name }),
-          el('span', { class: 'sr', text: `, ${sizeOf(g)} people` }),
+          el('span', { class: 'sr', text: `, ${g.count} people` }),
           el('span', { class: 'group-who' },
             ...g.people.flatMap((p, i) => [
               el('span', { class: 'member' }, label(p), roleTag(p), i < g.people.length - 1 ? ',' : ''),
               ' ',
             ])),
-          // The family's dishes count whoever in it wrote them down.
-          bringing(people.filter((p) => p.group?.id === g.id).map((p) => p.uid))))),
-    ...solo.map((p) =>
+          bringing(L.dishesOf(state.dishes, g.uids))))),
+    ...who.solo.map((p) =>
       el('li', {},
         avatar(p),
         el('span', { class: 'person-text' },
           el('strong', { text: label(p) }), roleTag(p),
-          bringing([p.uid])))),
+          bringing(L.dishesOf(state.dishes, [p.uid]))))),
+    // People a host added by name, because they won't use the site themselves.
+    ...who.added.map((g) =>
+      el('li', {},
+        el('span', {
+          class: g.count > 1 ? 'initial square' : 'initial', 'aria-hidden': 'true',
+          text: g.count > 1 ? String(g.count) : g.name.charAt(0).toUpperCase(),
+        }),
+        el('span', { class: 'person-text' },
+          el('strong', { text: g.name }),
+          g.count > 1 ? el('span', { class: 'sr', text: `, ${g.count} people` }) : null,
+          bringing(L.dishesForName(state.dishes, g.name)),
+          host ? el('button', {
+            class: 'link', type: 'button', text: 'Put a dish down for them',
+            'aria-label': `Put a dish down for ${g.name}`,
+            onclick: () => openDishDialog({ assign: true, forName: g.name }),
+          }) : null))),
   ];
   $('people').replaceChildren(...(rows.length
     ? rows
@@ -596,12 +552,13 @@ function renderPeople() {
     ? el('p', { class: 'rest' }, el('strong', { text: `${title}: ` }), list.map(named).join(', '))
     : null);
   $('people-rest').replaceChildren(...[
-    line('No reply yet', people.filter((p) => !p.rsvp)),
-    line("Can't come", people.filter((p) => p.rsvp === 'no')),
+    line('No reply yet', who.noReply),
+    line("Can't come", who.cantCome),
   ].filter(Boolean));
 
   $('group-btn').textContent = groupOf(account.uid) ? 'Change my group' : 'Coming as a family or group?';
-  $('people-manage').hidden = !(host && people.some((p) => removable(p.uid)));
+  $('guest-btn').hidden = !host;
+  $('people-manage').hidden = !(host && (who.people.some((p) => removable(p.uid)) || who.added.length));
   if ($('people-dialog').open) renderPeopleDialog();
 }
 
@@ -623,9 +580,107 @@ function renderPeopleDialog() {
         'aria-label': `Remove ${p.name}`,
         onclick: () => removePerson(p),
       })));
+  const added = L.whoIsComing(state).added.map((g) => el('li', {},
+    el('span', { class: 'person-text' },
+      el('strong', { text: g.name }),
+      el('span', { class: 'bringing', text: 'Added by a host' })),
+    el('button', {
+      class: 'btn small danger', type: 'button', text: 'Remove',
+      'aria-label': `Remove ${g.name}`,
+      onclick: () => removeGuest(g),
+    })));
+  rows.push(...added);
   $('people-list').replaceChildren(...(rows.length
     ? rows
     : [el('li', { class: 'empty', text: 'Nobody else is on the list.' })]));
+}
+
+/* ---------- People a host adds by name ---------- */
+
+function openGuestDialog() {
+  const form = $('guest-form');
+  form.reset();
+  showError('guest-error', '');
+  $('guest-dialog').showModal();
+  form.gname.focus();
+}
+
+async function submitGuest(e) {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const name = L.cleanName(form.gname.value);
+  if (!name) {
+    showError('guest-error', 'Type their name.');
+    return;
+  }
+  try {
+    await busy(form, () => db.set(`potlucks/${code}/guests/${shortId()}`, {
+      name, size: L.cleanSize(form.gsize.value), by: account.uid,
+    }));
+  } catch (err) {
+    console.error(err);
+    showError('guest-error', SAVE_FAILED);
+    return;
+  }
+  $('guest-dialog').close();
+  toast(`${name} is on the list`);
+}
+
+async function removeGuest(guest) {
+  try {
+    await db.set(`potlucks/${code}/guests/${guest.id}`, null);
+  } catch (err) {
+    console.error(err);
+    toast(SAVE_FAILED);
+    return;
+  }
+  toast(`${guest.name} is off the list`);
+}
+
+/* ---------- Messages for the group chat ---------- */
+
+let shareKind = 'invite';
+
+function shareMessage(kind) {
+  const facts = { ...state, link: inviteLink() };
+  return kind === 'remind' ? L.reminderText(facts) : L.inviteText(facts);
+}
+
+function setShareKind(kind) {
+  shareKind = kind;
+  $('share-invite').setAttribute('aria-pressed', String(kind === 'invite'));
+  $('share-remind').setAttribute('aria-pressed', String(kind === 'remind'));
+  $('share-text').value = shareMessage(kind);
+}
+
+function openShareDialog() {
+  // Phones can hand the message straight to a chat app; elsewhere it's copied.
+  const canShare = typeof navigator.share === 'function';
+  $('share-send').hidden = !canShare;
+  $('share-copy').classList.toggle('primary', !canShare);
+  setShareKind('invite');
+  $('share-dialog').showModal();
+}
+
+async function sendShare() {
+  try {
+    await navigator.share({ text: $('share-text').value });
+  } catch (err) {
+    // Closing the share sheet isn't a failure.
+    if (err?.name !== 'AbortError') copyShare();
+  }
+}
+
+async function copyShare() {
+  const box = $('share-text');
+  try {
+    await navigator.clipboard.writeText(box.value);
+    toast(shareKind === 'remind' ? 'Reminder copied' : 'Invitation copied');
+  } catch {
+    box.focus();
+    box.select();
+    toast('Press and hold the message to copy it.');
+  }
 }
 
 async function removePerson(person) {
@@ -842,7 +897,7 @@ function renderIdeas() {
     })));
 }
 
-function openDishDialog({ cat, dish, assign, request, tags } = {}) {
+function openDishDialog({ cat, dish, assign, request, tags, forName } = {}) {
   const form = $('dish-form');
   const groups = dishesByCategory().filter((g) => g.id);
   if (!groups.length) {
@@ -868,12 +923,12 @@ function openDishDialog({ cat, dish, assign, request, tags } = {}) {
       el('option', { value: 'other', text: "Someone who hasn't joined yet" }),
       el('option', { value: 'open', text: 'Nobody yet (anyone can claim it)' }),
     );
-    const wanted = dish ? whoValue(dish) : request ? 'open' : assign ? (others[0] ? `uid:${others[0].uid}` : 'other') : 'me';
+    const wanted = dish ? whoValue(dish) : forName ? 'other' : request ? 'open' : assign ? (others[0] ? `uid:${others[0].uid}` : 'other') : 'me';
     form.who.value = [...form.who.options].some((o) => o.value === wanted) ? wanted : 'other';
   }
 
   const firstOpen = groups.find((g) => g.open) || groups[0];
-  form.name.value = dish && !dish.uid ? dish.name : '';
+  form.name.value = dish && !dish.uid ? dish.name : (forName || '');
   form.dish.value = dish ? dish.dish : '';
   form.cat.value = (dish && groups.some((g) => g.id === dish.cat) ? dish.cat : cat) || firstOpen.id;
   const chosen = new Set(dish ? (dish.tags || '').split(',') : tags || []);
@@ -1016,8 +1071,10 @@ function openHostDialog() {
   // The admin picks the host from the people who have joined.
   form.owner.replaceChildren(
     el('option', { value: ev.uid, text: `Me (${myName()})` }),
-    ...others.map((m) => el('option', { value: m.uid, text: m.name })));
-  form.owner.value = others.some((m) => m.uid === ev.host) ? ev.host : ev.uid;
+    ...others.map((m) => el('option', { value: m.uid, text: m.name })),
+    el('option', { value: BY_NAME, text: "Someone who isn't on the site" }));
+  form.owner.value = ev.hostName ? BY_NAME : others.some((m) => m.uid === ev.host) ? ev.host : ev.uid;
+  form.hostname.value = ev.hostName || '';
   $('cohost-boxes').replaceChildren(...others.map((m) =>
     el('label', {},
       el('input', { type: 'checkbox', name: 'cohost', value: m.uid, checked: Boolean(ev.cohosts?.[m.uid]) }),
@@ -1027,13 +1084,21 @@ function openHostDialog() {
   $('host-dialog').showModal();
 }
 
+
+// The dropdown choice for a host who will never sign in: the admin types their name.
+const BY_NAME = '__name';
+
 function syncOwnerNote() {
   const form = $('host-form');
   const chosen = form.owner.selectedOptions[0];
-  const other = Boolean(chosen) && form.owner.value !== state.meta.uid;
-  $('owner-note').hidden = !other;
+  const typed = form.owner.value === BY_NAME;
+  const other = Boolean(chosen) && !typed && form.owner.value !== state.meta.uid;
+  $('hostname-wrap').hidden = !typed;
+  $('owner-note').hidden = !(other || typed);
   if (other) {
     $('owner-note').textContent = `${chosen.textContent} is shown as the host and gets the host controls. You stay the admin, so you can change this any time.`;
+  } else if (typed) {
+    $('owner-note').textContent = "Guests see this name as the host. They never need to sign in: you run the potluck for them.";
   }
   // The host already has every co-host power, so their box is ticked and locked.
   form.querySelectorAll('input[name="cohost"]').forEach((box) => {
@@ -1067,12 +1132,20 @@ async function submitHost(e) {
   if (isOwner()) {
     meta.cohosts = Object.fromEntries(
       [...form.querySelectorAll('input[name="cohost"]:checked')].map((box) => [box.value, true]));
-    // The host is stored beside the admin, and gets the same powers as a co-host.
-    const pick = form.owner.value !== state.meta.uid ? form.owner.value : '';
+    // The host is stored beside the admin: either someone who has joined, who
+    // gets the same powers as a co-host, or just a name for the flyer.
+    const typed = form.owner.value === BY_NAME ? L.cleanName(form.hostname.value, 60) : '';
+    if (form.owner.value === BY_NAME && !typed) {
+      showError('host-error', "Type the host's name.");
+      form.hostname.focus();
+      return;
+    }
+    const pick = !typed && form.owner.value !== state.meta.uid ? form.owner.value : '';
     meta.host = pick || null;
+    meta.hostName = typed || null;
     if (pick) meta.cohosts[pick] = true;
-    if (pick !== (state.meta.host || '')) {
-      newHost = pick ? form.owner.selectedOptions[0].textContent : 'You';
+    if ((typed || pick) !== (state.meta.hostName || state.meta.host || '')) {
+      newHost = typed || (pick ? form.owner.selectedOptions[0].textContent : 'You');
     }
   }
   if (!meta.name) {
@@ -1111,7 +1184,7 @@ async function showGate() {
   $('new-form').hidden = !canHost;
   $('not-host').hidden = canHost;
   $('not-host-email').textContent = account.email || 'This account';
-  $('not-host-key').textContent = (account.email || '').toLowerCase().replaceAll('.', ',');
+  $('not-host-key').textContent = L.hostsKey(account.email);
 }
 
 function submitJoin(e) {
@@ -1184,6 +1257,7 @@ function openPotluck() {
   db.watch(`${base}/dishes`, (dishes) => { state.dishes = dishes || {}; render(); }, console.error);
   db.watch(`${base}/members`, (members) => { state.members = members || {}; render(); }, console.error);
   db.watch(`${base}/groups`, (groups) => { state.groups = groups || {}; render(); }, console.error);
+  db.watch(`${base}/guests`, (guests) => { state.guests = guests || {}; render(); }, console.error);
 }
 
 /* ---------- Start ---------- */
@@ -1219,6 +1293,15 @@ function wire() {
   $('group-form').choice.addEventListener('change', syncGroupFields);
   $('people-manage').addEventListener('click', () => { renderPeopleDialog(); $('people-dialog').showModal(); });
   $('people-close').addEventListener('click', () => $('people-dialog').close());
+  $('guest-btn').addEventListener('click', openGuestDialog);
+  $('guest-form').addEventListener('submit', submitGuest);
+  $('guest-cancel').addEventListener('click', () => $('guest-dialog').close());
+  $('invite-btn').addEventListener('click', openShareDialog);
+  $('share-invite').addEventListener('click', () => setShareKind('invite'));
+  $('share-remind').addEventListener('click', () => setShareKind('remind'));
+  $('share-send').addEventListener('click', sendShare);
+  $('share-copy').addEventListener('click', copyShare);
+  $('share-close').addEventListener('click', () => $('share-dialog').close());
   $('cal-btn').addEventListener('click', openCalendarDialog);
   $('cal-file').addEventListener('click', downloadCalendarFile);
   $('cal-google').addEventListener('click', () => $('cal-dialog').close());

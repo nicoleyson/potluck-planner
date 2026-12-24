@@ -405,6 +405,12 @@ textarea:focus-visible { outline-offset: -2px; }
 .notice code { padding: 0.05em 0.3em; background: var(--white); font: 700 0.95em ui-monospace, Menlo, monospace; }
 .notice.small { margin-top: 0.6rem; padding: 0.55rem 0.7rem; font-size: 0.95rem; }
 .legend-2 { margin-top: 1.25rem; font-weight: 700; }
+
+/* Choosing between the invitation and the reminder. */
+.seg { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.seg .btn[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+#share-text { min-height: 12rem; resize: vertical; line-height: 1.4; }
+.person-text .link { display: block; margin-top: 0.15rem; font-size: 0.92rem; }
 .notice { margin-top: 2rem; padding: 0.75rem 0.9rem; background: var(--hi); font-weight: 700; overflow-wrap: anywhere; }
 
 /* ---------- Dialogs ---------- */

@@ -30,11 +30,13 @@ jobs:
 
       - name: Check the scripts and rules parse
         run: |
-          for f in app store-local store-firebase; do
-            cp "$f.js" "$RUNNER_TEMP/$f.mjs"
-            node --check "$RUNNER_TEMP/$f.mjs"
+          for f in app logic store-local store-firebase; do
+            node --check "$f.js"
           done
           node -e 'JSON.parse(require("fs").readFileSync("database.rules.json", "utf8"))'
+
+      - name: Run the tests
+        run: node --test
 
       - name: Write config.js from secrets
         env:
@@ -61,14 +63,14 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp index.html app.js store-local.js store-firebase.js styles.css config.js _site/
+          cp index.html app.js logic.js store-local.js store-firebase.js styles.css config.js _site/
           # Stamp this version on the page's links so browsers never mix old and new files
           v="${GITHUB_SHA::8}"
           sed -i -E "s#(href|src)=\"(styles\.css|app\.js)\"#\1=\"\2?v=$v\"#g" _site/index.html
           grep -q "styles.css?v=$v" _site/index.html && grep -q "app.js?v=$v" _site/index.html
           # ...and on the files app.js loads, so a cached old file never meets a new app.js
-          sed -i -E "s#'\./(store-firebase|store-local|config)\.js'#'./\1.js?v=$v'#g" _site/app.js
-          grep -q "store-firebase.js?v=$v" _site/app.js && grep -q "store-local.js?v=$v" _site/app.js && grep -q "config.js?v=$v" _site/app.js
+          sed -i -E "s#'\./(store-firebase|store-local|config|logic)\.js'#'./\1.js?v=$v'#g" _site/app.js
+          grep -q "store-firebase.js?v=$v" _site/app.js && grep -q "store-local.js?v=$v" _site/app.js && grep -q "config.js?v=$v" _site/app.js && grep -q "logic.js?v=$v" _site/app.js
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
