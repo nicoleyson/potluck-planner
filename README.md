@@ -42,6 +42,10 @@ before then, you can still open it. A potluck with no date stays open.
 
 Other things you can do:
 
+- **Bringing a game?** New potlucks have an *Entertainment* section for things
+  like a Steam Deck, board games or a speaker. It has no target, so it never
+  shows as "still needed". On an older potluck, a host can add it under
+  *Edit potluck details* → *Add a category*.
 - **Coming as a family?** Under "Who's in", tap *Coming as a family or group?*
   Give it a name and a head count, or join one a relative started. Anyone in
   the group can edit its dishes.

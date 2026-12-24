@@ -47,6 +47,11 @@ export function categories(meta) {
 // A dish nobody has yet: the host asked for it, or someone handed it back.
 export const isRequest = (dish) => !dish.uid && !dish.name;
 
+// A category for things nobody eats: games, music, plates and cups. Its name
+// decides it, so a host's own "Games and music" counts too.
+const NOT_FOOD = /entertain|game|activit|music|fun\b|suppl|plate|cup|utensil|paper|decor/i;
+export const isFood = (cat) => !NOT_FOOD.test(cat?.name || '');
+
 export function dishesByCategory(meta, dishes = {}) {
   const cats = categories(meta);
   const known = new Set(cats.map((c) => c.id));
@@ -68,7 +73,9 @@ export function dishesByCategory(meta, dishes = {}) {
 // How many dishes the potluck is after, and how many nobody has yet.
 export function dishTotals(groups) {
   return {
-    total: groups.reduce((n, g) => n + Math.max(g.want, g.dishes.length), 0),
+    // In a section with no target that isn't food, only what a host asked for
+    // counts: someone's Steam Deck isn't a dish.
+    total: groups.reduce((n, g) => n + (g.want === 0 && !isFood(g) ? g.requests : Math.max(g.want, g.dishes.length)), 0),
     needed: groups.reduce((n, g) => n + g.open + g.requests, 0),
   };
 }

@@ -185,10 +185,10 @@
       <label id="name-wrap" hidden>Their name
         <input name="name" maxlength="40" autocomplete="off">
       </label>
-      <label>Kind of dish
+      <label>Which section?
         <select name="cat" required></select>
       </label>
-      <label>The dish
+      <label><span id="dish-label">The dish</span>
         <input name="dish" required maxlength="200" placeholder="Roasted squash salad" autocomplete="off">
         <span id="dish-hint" class="hint" hidden>Asking for several things? Separate them with commas.</span>
       </label>
@@ -196,7 +196,7 @@
         <p>Ideas nobody has taken yet</p>
         <div id="idea-list"></div>
       </div>
-      <fieldset>
+      <fieldset id="dish-tags">
         <legend>Good to know</legend>
         <div id="tag-boxes" class="checks"></div>
       </fieldset>

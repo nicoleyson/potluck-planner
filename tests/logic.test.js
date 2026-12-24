@@ -103,6 +103,28 @@ describe('categories and dishes', () => {
     assert.equal(L.isRequest({ uid: people.nicole, name: 'Nicole' }), false);
   });
 
+  test('games, music and supplies are not food', () => {
+    for (const name of ['Entertainment', 'Games', 'Board games and music', 'Activities', 'Supplies', 'Plates and cups', 'Decorations']) {
+      assert.equal(L.isFood({ name }), false, name);
+    }
+  });
+  test('everything else is food', () => {
+    for (const name of ['Mains', 'Sides', 'Desserts', 'Drinks', 'Appetizers', 'Fungi dishes', 'Other']) {
+      assert.equal(L.isFood({ name }), true, name);
+    }
+    assert.equal(L.isFood(undefined), true);
+  });
+  test('a games section with no target stays out of the dish count', () => {
+    const p = potluck();
+    p.meta.categories.fun = { name: 'Entertainment', want: 0, order: 9 };
+    const before = L.dishTotals(L.dishesByCategory(potluck().meta, potluck().dishes));
+    assert.deepEqual(L.dishTotals(L.dishesByCategory(p.meta, p.dishes)), before);
+    p.dishes.g1 = { dish: 'Steam Deck', cat: 'fun', uid: people.damian, name: 'Damian', ts: 9 };
+    const after = L.dishTotals(L.dishesByCategory(p.meta, p.dishes));
+    assert.equal(after.needed, before.needed);
+    assert.equal(after.total, before.total);
+  });
+
   test('each category knows what is taken, open and asked for', () => {
     const { meta, dishes } = potluck();
     const by = Object.fromEntries(L.dishesByCategory(meta, dishes).map((g) => [g.id, g]));

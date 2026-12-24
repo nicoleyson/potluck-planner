@@ -58,6 +58,7 @@ const IDEAS = [
   [/drink|beverage/, ['Sparkling water', 'Lemonade', 'Iced tea', 'Juice', 'Soda', 'Coffee']],
   [/bread|roll/, ['Dinner rolls', 'Cornbread', 'Garlic bread', 'Focaccia', 'Biscuits']],
   [/suppl|plate|cup|ice|utensil|paper/, ['Plates', 'Cups', 'Napkins', 'Forks and spoons', 'Bag of ice', 'Serving spoons', 'Trash bags']],
+  [/entertain|game|activit|music|fun\b/, ['Board games', 'Card games', 'Steam Deck', 'Nintendo Switch', 'Extra controllers', 'Karaoke', 'Bluetooth speaker', 'Jigsaw puzzle', 'A movie to watch']],
 ];
 const SEASONAL = {
   thanksgiving: [[/main|entr/, ['Roast turkey', 'Glazed ham']], [/side/, ['Stuffing', 'Mashed potatoes', 'Green bean casserole', 'Cranberry sauce']], [/dessert|sweet/, ['Pumpkin pie', 'Pecan pie']], [/drink/, ['Apple cider']]],
@@ -71,6 +72,8 @@ const SEASONAL = {
 const LAST_STORE = 'potluck-last';
 const DEFAULT_CATEGORIES = [
   ['Mains', 4], ['Sides', 4], ['Desserts', 3], ['Drinks', 2], ['Supplies', 2],
+  // No target: nobody has to bring a game, so it never counts as "still needed".
+  ['Entertainment', 0],
 ];
 const CODE_WORDS = ['casserole', 'cobbler', 'cornbread', 'dumpling', 'lasagna', 'pierogi', 'gumbo', 'tamale', 'biscuit', 'chili'];
 const CODE_RE = /([a-z]+-[a-z0-9]{10})$/;
@@ -902,6 +905,12 @@ function renderIdeas() {
   const form = $('dish-form');
   const cat = categories().find((c) => c.id === form.cat.value);
   const ideas = ideasFor(cat);
+  // Games and supplies aren't dishes: ask what it is, and skip the dietary boxes.
+  const food = L.isFood(cat);
+  $('dish-label').textContent = food ? 'The dish' : 'What is it?';
+  form.dish.placeholder = food ? 'Roasted squash salad' : 'Steam Deck, Uno, a speaker';
+  $('dish-tags').hidden = !food;
+  if (!food) form.querySelectorAll('input[name="tag"]').forEach((box) => { box.checked = false; });
   $('ideas').hidden = !ideas.length;
   $('idea-list').replaceChildren(...ideas.map((idea) =>
     el('button', {
