@@ -9,9 +9,12 @@ fill in.
 It runs on GitHub Pages with a free Firebase database. There is no build step
 and nothing to install.
 
-| A guest signs up | A host runs it for people who won't |
-| --- | --- |
-| ![A guest says they're coming and adds a dish](docs/guest.gif) | ![A host adds someone by name, puts a dish down for them and copies an invitation](docs/host.gif) |
+| A guest signs up | A host runs it for people who won't | Seven themes |
+| --- | --- | --- |
+| ![A guest says they're coming and adds a dish](docs/guest.gif) | ![Jackie, the host, adds someone by name, puts a dish down for them and copies an invitation](docs/host.gif) | ![The same potluck in the Classic, Thanksgiving, Christmas, New Year's, Spring, Summer cookout and Halloween colours](docs/themes.gif) |
+
+In the pictures, Nicole started the potluck, so she is its admin, and she picked
+Jackie as the host.
 
 ## Contents
 

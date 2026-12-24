@@ -198,7 +198,7 @@ describe('categories and dishes', () => {
 
 describe("who's coming", () => {
   test('the head count adds solo guests, family sizes and people added by name', () => {
-    // Nicole, Damian, Kristopher (3) + the Reyes family (4) + Marianne (1)
+    // Nicole, Damian, Kristopher (3) + the Ysons (4) + Marianne (1)
     assert.equal(L.whoIsComing(potluck()).headcount, 8);
   });
 
@@ -218,15 +218,15 @@ describe("who's coming", () => {
   });
 
   test('a family is one row with its members', () => {
-    const [reyes] = L.whoIsComing(potluck()).families;
-    assert.equal(reyes.name, 'The Reyes family');
-    assert.equal(reyes.count, 4);
-    assert.deepEqual(reyes.people.map((p) => p.name), ['Dolly', 'Fernando']);
+    const [ysons] = L.whoIsComing(potluck()).families;
+    assert.equal(ysons.name, 'The Ysons');
+    assert.equal(ysons.count, 4);
+    assert.deepEqual(ysons.people.map((p) => p.name), ['Dolly', 'Fernando']);
   });
 
   test('a family counts its members when more of them are coming than its size says', () => {
     const p = potluck();
-    p.groups.reyes.size = 1;
+    p.groups.ysons.size = 1;
     assert.equal(L.whoIsComing(p).families[0].count, 2);
   });
 
@@ -250,13 +250,13 @@ describe("who's coming", () => {
   test("a family's dishes include a member who hasn't replied", () => {
     const p = potluck();
     p.members[people.dolly].rsvp = '';
-    const [reyes] = L.whoIsComing(p).families;
-    assert.deepEqual(L.dishesOf(p.dishes, reyes.uids), ['Lumpia', 'Garlic rice']);
+    const [ysons] = L.whoIsComing(p).families;
+    assert.deepEqual(L.dishesOf(p.dishes, ysons.uids), ['Lumpia', 'Garlic rice']);
   });
 
   test('someone whose group was deleted counts on their own', () => {
     const p = potluck();
-    delete p.groups.reyes;
+    delete p.groups.ysons;
     const who = L.whoIsComing(p);
     assert.equal(who.families.length, 0);
     assert.equal(who.headcount, 6);
@@ -472,10 +472,10 @@ describe('what is still needed', () => {
 
 describe('small checks', () => {
   test("an email becomes a database key by swapping dots for commas", () =>
-    assert.equal(L.hostsKey('Dolly.Reyes@Example.com'), 'dolly,reyes@example,com'));
+    assert.equal(L.hostsKey('Dolly.Yson@Example.com'), 'dolly,yson@example,com'));
   test('a missing email gives an empty key', () => assert.equal(L.hostsKey(undefined), ''));
 
-  test('a typed name is trimmed and tidied', () => assert.equal(L.cleanName('  Constance   Reyes '), 'Constance Reyes'));
+  test('a typed name is trimmed and tidied', () => assert.equal(L.cleanName('  Constance   Yson '), 'Constance Yson'));
   test('a typed name is cut to the limit', () => assert.equal(L.cleanName('Kristopher'.repeat(10)).length, 40));
   test('a longer limit can be asked for', () => assert.equal(L.cleanName('x'.repeat(100), 60).length, 60));
   test('only spaces is no name', () => assert.equal(L.cleanName('   '), ''));

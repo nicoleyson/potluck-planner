@@ -1,7 +1,7 @@
 // One made-up potluck, shared by the tests.
 //   Nicole      started it, so she is the admin
 //   Damian      a co-host, coming on his own
-//   Fernando    coming with Dolly as "The Reyes family" (4 people)
+//   Fernando    coming with Dolly as "The Ysons" (4 people)
 //   Dolly       in Fernando's family
 //   Constance   opened the link but hasn't replied
 //   Jackie      can't come
@@ -35,14 +35,14 @@ export function potluck() {
     members: {
       [people.nicole]: { name: 'Nicole', rsvp: 'yes' },
       [people.damian]: { name: 'Damian', rsvp: 'yes' },
-      [people.fernando]: { name: 'Fernando', rsvp: 'yes', group: 'reyes' },
-      [people.dolly]: { name: 'Dolly', rsvp: 'yes', group: 'reyes' },
+      [people.fernando]: { name: 'Fernando', rsvp: 'yes', group: 'ysons' },
+      [people.dolly]: { name: 'Dolly', rsvp: 'yes', group: 'ysons' },
       [people.constance]: { name: 'Constance' },
       [people.jackie]: { name: 'Jackie', rsvp: 'no' },
       [people.kristopher]: { name: 'Kristopher', rsvp: 'yes' },
     },
     groups: {
-      reyes: { name: 'The Reyes family', size: 4, uid: people.fernando },
+      ysons: { name: 'The Ysons', size: 4, uid: people.fernando },
     },
     guests: {
       g1: { name: 'Marianne', size: 1, by: people.nicole },

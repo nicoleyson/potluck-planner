@@ -65,11 +65,11 @@ describe('demo database', () => {
   test('update keeps the fields it was not given', async () => {
     const { db } = await connect();
     await db.set('potlucks/abc/members/uid-dolly', { name: 'Dolly', rsvp: 'yes' });
-    await db.update('potlucks/abc/members/uid-dolly', { group: 'reyes' });
+    await db.update('potlucks/abc/members/uid-dolly', { group: 'ysons' });
     let seen;
     db.watch('potlucks/abc/members/uid-dolly', (v) => { seen = v; });
     await tick();
-    assert.deepEqual(seen, { name: 'Dolly', rsvp: 'yes', group: 'reyes' });
+    assert.deepEqual(seen, { name: 'Dolly', rsvp: 'yes', group: 'ysons' });
   });
 
   test('a null inside an update removes that field', async () => {
