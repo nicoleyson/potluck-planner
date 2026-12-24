@@ -110,6 +110,9 @@ let state = { meta: undefined, dishes: {}, members: {}, groups: {}, guests: {} }
 let editing = null; // the dish being edited, or null when adding
 let rsvpStep = ''; // 'ask' while changing a reply, 'confirm' before dropping dishes
 let rsvpShown = '';
+// Whether this person may open the potluck: 'checking' until its details and
+// its list of people have both loaded, then 'in' or 'closed'.
+let entry = 'checking';
 
 const isOwner = () => Boolean(state.meta && state.meta.uid === account.uid);
 // The host and any co-hosts can run the potluck. Only the host picks co-hosts.
@@ -122,7 +125,7 @@ const myName = () => (account.name || account.email.split('@')[0] || 'Guest').sl
 
 /* ---------- Views ---------- */
 
-const FRONT_VIEWS = ['signin', 'gate', 'missing'];
+const FRONT_VIEWS = ['signin', 'gate', 'missing', 'closed'];
 
 function show(view) {
   for (const id of ['loading', ...FRONT_VIEWS, 'potluck']) $(id).hidden = id !== view;
@@ -227,6 +230,16 @@ function render() {
   if (ev === undefined) return;
   if (!ev) {
     show('missing');
+    return;
+  }
+  if (entry === 'checking') return;
+  if (entry === 'closed') {
+    const when = whenText({ date: ev.date });
+    $('closed-what').textContent = when
+      ? `${ev.name} was on ${when}, so it's closed to new people.`
+      : `${ev.name} has finished, so it's closed to new people.`;
+    document.title = 'Potluck Planner';
+    show('closed');
     return;
   }
   show('potluck');
@@ -1234,28 +1247,37 @@ async function submitNew(e) {
 function openPotluck() {
   localStorage.setItem(LAST_STORE, code);
   const base = `potlucks/${code}`;
-  let joined = false;
+  let membersLoaded = false;
   const gone = () => { state.meta = null; render(); };
 
-  db.watch(`${base}/meta`, (meta) => {
-    state.meta = meta;
-    render();
-    if (!meta) return;
-    if (!joined) {
-      joined = true;
-      // Opening the link puts your name on the list so a host can assign you things.
-      // It doesn't say you're coming: that is your own answer. Whoever just made
-      // the potluck is coming, though.
-      const justMade = sessionStorage.getItem('potluck-just-made') === code;
-      saveMe(justMade ? { rsvp: 'yes' } : {}).catch(console.error);
-      if (justMade) {
-        sessionStorage.removeItem('potluck-just-made');
-        openHostDialog();
-      }
+  // Decided once, when the potluck's details and its list of people are both
+  // here: after the potluck's day, only people already on the list get in.
+  const enter = () => {
+    if (entry !== 'checking' || !state.meta || !membersLoaded) return;
+    if (!L.canJoin(state.meta, state.members, account.uid)) {
+      entry = 'closed';
+      return;
     }
-  }, gone);
+    entry = 'in';
+    // Opening the link puts your name on the list so a host can assign you things.
+    // It doesn't say you're coming: that is your own answer. Whoever just made
+    // the potluck is coming, though.
+    const justMade = sessionStorage.getItem('potluck-just-made') === code;
+    saveMe(justMade ? { rsvp: 'yes' } : {}).catch(console.error);
+    if (justMade) {
+      sessionStorage.removeItem('potluck-just-made');
+      openHostDialog();
+    }
+  };
+
+  db.watch(`${base}/meta`, (meta) => { state.meta = meta; enter(); render(); }, gone);
   db.watch(`${base}/dishes`, (dishes) => { state.dishes = dishes || {}; render(); }, console.error);
-  db.watch(`${base}/members`, (members) => { state.members = members || {}; render(); }, console.error);
+  db.watch(`${base}/members`, (members) => {
+    state.members = members || {};
+    membersLoaded = true;
+    enter();
+    render();
+  }, console.error);
   db.watch(`${base}/groups`, (groups) => { state.groups = groups || {}; render(); }, console.error);
   db.watch(`${base}/guests`, (guests) => { state.guests = guests || {}; render(); }, console.error);
 }
@@ -1330,6 +1352,7 @@ function wire() {
   };
   $('leave').addEventListener('click', toGate);
   $('missing-back').addEventListener('click', toGate);
+  $('closed-back').addEventListener('click', toGate);
   window.addEventListener('hashchange', () => location.reload());
 }
 

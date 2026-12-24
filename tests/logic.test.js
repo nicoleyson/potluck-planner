@@ -328,6 +328,42 @@ describe('dates', () => {
   test('no date means no countdown', () => assert.equal(L.countdownText({}, new Date()), ''));
 });
 
+describe('closing a potluck after its day', () => {
+  const ev = { date: '2027-12-24', uid: 'nicole' };
+  const members = { nicole: { name: 'Nicole' }, damian: { name: 'Damian' } };
+
+  test('it is open before the day', () => assert.equal(L.isOver(ev, new Date(2027, 11, 20)), false));
+  test('it is open all day on the day', () =>
+    assert.equal(L.isOver(ev, new Date(2027, 11, 24, 23, 59, 59)), false));
+  test('it is over at midnight', () => assert.equal(L.isOver(ev, new Date(2027, 11, 25, 0, 0)), true));
+  test('it is over a year later', () => assert.equal(L.isOver(ev, new Date(2028, 11, 24)), true));
+  test('a day at the end of a month ends properly', () => {
+    assert.equal(L.isOver({ date: '2027-12-31' }, new Date(2027, 11, 31, 20)), false);
+    assert.equal(L.isOver({ date: '2027-12-31' }, new Date(2028, 0, 1)), true);
+  });
+  test('a potluck with no date never ends', () => {
+    assert.equal(L.isOver({}, new Date(2099, 0, 1)), false);
+    assert.equal(L.isOver({ date: '' }, new Date(2099, 0, 1)), false);
+    assert.equal(L.isOver(null, new Date(2099, 0, 1)), false);
+  });
+  test('a date that makes no sense never ends', () =>
+    assert.equal(L.isOver({ date: 'soon' }, new Date(2099, 0, 1)), false));
+
+  const after = new Date(2027, 11, 26);
+  test('anyone can join before it ends', () =>
+    assert.equal(L.canJoin(ev, members, 'constance', new Date(2027, 11, 24, 18)), true));
+  test('someone new cannot join after it ends', () =>
+    assert.equal(L.canJoin(ev, members, 'constance', after), false));
+  test('someone already on the list can still open it', () =>
+    assert.equal(L.canJoin(ev, members, 'damian', after), true));
+  test('the admin can always open it, even if their entry is gone', () =>
+    assert.equal(L.canJoin(ev, {}, 'nicole', after), true));
+  test('someone new can join a potluck with no date at any time', () =>
+    assert.equal(L.canJoin({ uid: 'nicole' }, members, 'constance', after), true));
+  test('an empty list of people lets nobody new in after it ends', () =>
+    assert.equal(L.canJoin(ev, undefined, 'jackie', after), false));
+});
+
 describe('the invitation', () => {
   const invite = (change = () => {}) => {
     const p = potluck();

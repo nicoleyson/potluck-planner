@@ -166,6 +166,20 @@ export function countdownText(ev, now = new Date()) {
   return `In ${days} days`;
 }
 
+// A potluck is over once its day has ended, by the clock of whoever is looking.
+// One with no date never ends.
+export function isOver(ev, now = new Date()) {
+  if (!ev?.date) return false;
+  const [y, m, d] = ev.date.split('-').map(Number);
+  if (!y || !m || !d) return false;
+  return now >= new Date(y, m - 1, d + 1);
+}
+
+// New people can't join a potluck that is over. Whoever is already on its
+// list, and the admin who started it, can always open it.
+export const canJoin = (meta, members, uid, now = new Date()) =>
+  !isOver(meta, now) || meta?.uid === uid || Boolean(members?.[uid]);
+
 /* ---------- Messages for the group chat ---------- */
 
 // Every message is its lines, a gap, then how to sign up.

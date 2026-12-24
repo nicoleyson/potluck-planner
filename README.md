@@ -34,6 +34,9 @@ and nothing to install.
 4. **Or take something off the list.** Tap **I'll bring it** on anything marked
    *Needed*, or **That's me** on a dish the host put your name on.
 
+The link stops taking new people once the potluck's day is over. If you joined
+before then, you can still open it. A potluck with no date stays open.
+
 Other things you can do:
 
 - **Coming as a family?** Under "Who's in", tap *Coming as a family or group?*
