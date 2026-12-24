@@ -50,6 +50,10 @@ It runs on GitHub Pages with a free Firebase database, and has no build step.
 - **Co-hosts:** under "Edit potluck details", tick anyone who has opened the
   invite link. Co-hosts can do everything a host can except pick co-hosts.
   They don't need to be on the hosts list.
+- **Hand over hosting:** starting a potluck for someone else? Under "Edit
+  potluck details", pick them under "Who's hosting?". They become the host and
+  you stay on as a co-host. They don't need to be on the hosts list either:
+  that list only decides who can *start* a potluck.
 - **Edit potluck details:** the name, date, place, a note to guests, the
   categories and how many of each are needed.
 - **Colours:** pick a set to suit the occasion: Classic, Thanksgiving,

@@ -11,6 +11,37 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- The crockpot, drawn once and shown on every page. It takes its colours from the theme. -->
+  <svg class="sprite" aria-hidden="true" width="0" height="0" focusable="false">
+    <defs>
+      <pattern id="dots-pop" width="10" height="10" patternUnits="userSpaceOnUse"><circle class="f-pop" cx="5" cy="5" r="3"/></pattern>
+      <pattern id="dots-hi" width="10" height="10" patternUnits="userSpaceOnUse"><circle class="f-hi" cx="5" cy="5" r="3"/></pattern>
+      <clipPath id="sun"><circle cx="116" cy="120" r="80"/></clipPath>
+      <g id="cooker"><path d="M52 74 Q100 30 148 74Z"/><rect x="90" y="36" width="20" height="11" rx="5.5"/><rect x="44" y="72" width="112" height="10" rx="5"/><path d="M48 80h104v44a16 16 0 0 1-16 16H64a16 16 0 0 1-16-16z"/><rect x="26" y="90" width="26" height="14" rx="7"/><rect x="148" y="90" width="26" height="14" rx="7"/><rect x="62" y="136" width="16" height="10" rx="3"/><rect x="122" y="136" width="16" height="10" rx="3"/></g>
+      
+    </defs>
+    <symbol id="pot-art" viewBox="0 0 200 200">
+      <!-- Dotted paper circle behind a solid sun; the dots change colour where they overlap -->
+      <circle class="f-paper" cx="80" cy="96" r="80"/>
+      <circle cx="80" cy="96" r="80" fill="url(#dots-pop)"/>
+      <circle class="f-pop" cx="116" cy="120" r="80"/>
+      <circle cx="80" cy="96" r="80" fill="url(#dots-hi)" clip-path="url(#sun)"/>
+      <g class="f-hi">
+        <path transform="translate(182 34)" d="M0-11L3-3 11 0 3 3 0 11-3 3-11 0-3-3Z"/>
+        <path transform="translate(14 172) scale(.7)" d="M0-11L3-3 11 0 3 3 0 11-3 3-11 0-3-3Z"/>
+      </g>
+      <g transform="translate(8 36)">
+        <g class="s-deep" fill="none" stroke-width="5" stroke-linecap="round"><path d="M80 27c-7-7 7-11 0-18"/><path d="M100 24c-7-7 7-11 0-18"/><path d="M120 27c-7-7 7-11 0-18"/></g>
+        <use class="f-pop-deep" href="#cooker" transform="translate(7 7)"/>
+        <use class="f-deep" href="#cooker"/>
+        <g class="f-hi"><path d="M52 74 Q100 30 148 74Z"/><rect x="90" y="36" width="20" height="11" rx="5.5"/></g>
+        <circle class="f-paper" cx="100" cy="112" r="12"/>
+        <path class="s-pop" d="M100 112l7-8" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      
+    </symbol>
+  </svg>
+
   <p id="banner" class="banner" hidden>
     Demo mode. There's no sign-in, and this list is saved only in this browser.
     The README explains how to connect it for real.
@@ -19,9 +50,20 @@
   <main>
     <p id="loading" class="loading">Setting the table…</p>
 
+    <!-- Signing in, and joining or starting a potluck -->
+    <div id="front" class="layout" hidden>
+      <header class="event cover">
+        <div class="event-in">
+          <h1>Potluck <br>Planner</h1>
+          <p class="cover-line">Plan the food together, so nobody doubles up on potato salad.</p>
+        </div>
+        <svg class="pot" aria-hidden="true" viewBox="0 0 200 200"><use href="#pot-art"/></svg>
+      </header>
+
+      <div class="table">
     <!-- Step 1: sign in -->
     <section id="signin" class="front" hidden>
-      <h1>Potluck Planner</h1>
+      <h2>Sign in</h2>
       <p class="lede">Sign in so everyone knows who's bringing what.</p>
       <button id="google-signin" class="btn primary" type="button">Sign in with Google</button>
       <p class="hint">Other guests see your name and photo. Your email stays hidden from them.</p>
@@ -29,8 +71,6 @@
 
     <!-- Step 2: join a potluck, or host one -->
     <section id="gate" class="front" hidden>
-      <h1>Potluck Planner</h1>
-
       <form id="join-form" class="stack">
         <h2>Join a potluck</h2>
         <label>Invite link or code
@@ -56,20 +96,27 @@
         <button class="btn primary" type="submit">Create potluck</button>
       </form>
 
-      <p id="not-host" class="notice" hidden>
-        <span id="not-host-email"></span> isn't on the hosts list, so it can't start a potluck.
-        You can still join one with an invite link.
-      </p>
+      <div id="not-host" class="notice" hidden>
+        <p><span id="not-host-email"></span> isn't on this site's list of people who can start a potluck.
+        You can still join one with an invite link.</p>
+        <details>
+          <summary>Is this your site?</summary>
+          <p>In Firebase, open Realtime Database, then Data. Under <b>hosts</b>, add the key
+          <code id="not-host-key"></code> with the value <code>true</code>, then reload this page.</p>
+        </details>
+      </div>
 
       <p class="account"></p>
     </section>
 
     <!-- The invite link didn't lead anywhere -->
     <section id="missing" class="front" hidden>
-      <h1>No potluck here</h1>
+      <h2>No potluck here</h2>
       <p class="lede">That invite link doesn't match a potluck. Check the link with your host.</p>
       <button id="missing-back" class="btn primary" type="button">Back to start</button>
     </section>
+      </div>
+    </div>
 
     <!-- The potluck -->
     <div id="potluck" class="layout" hidden>
@@ -89,31 +136,7 @@
             <button id="host-btn" class="btn" type="button" hidden>Edit potluck details</button>
           </div>
         </div>
-        <svg class="pot" aria-hidden="true" viewBox="0 0 200 200">
-          <defs>
-            <pattern id="dots-pop" width="10" height="10" patternUnits="userSpaceOnUse"><circle class="f-pop" cx="5" cy="5" r="3"/></pattern>
-            <pattern id="dots-hi" width="10" height="10" patternUnits="userSpaceOnUse"><circle class="f-hi" cx="5" cy="5" r="3"/></pattern>
-            <clipPath id="sun"><circle cx="116" cy="120" r="80"/></clipPath>
-            <g id="cooker"><path d="M52 74 Q100 30 148 74Z"/><rect x="90" y="36" width="20" height="11" rx="5.5"/><rect x="44" y="72" width="112" height="10" rx="5"/><path d="M48 80h104v44a16 16 0 0 1-16 16H64a16 16 0 0 1-16-16z"/><rect x="26" y="90" width="26" height="14" rx="7"/><rect x="148" y="90" width="26" height="14" rx="7"/><rect x="62" y="136" width="16" height="10" rx="3"/><rect x="122" y="136" width="16" height="10" rx="3"/></g>
-          </defs>
-          <!-- Dotted paper circle behind a solid sun; the dots change colour where they overlap -->
-          <circle class="f-paper" cx="80" cy="96" r="80"/>
-          <circle cx="80" cy="96" r="80" fill="url(#dots-pop)"/>
-          <circle class="f-pop" cx="116" cy="120" r="80"/>
-          <circle cx="80" cy="96" r="80" fill="url(#dots-hi)" clip-path="url(#sun)"/>
-          <g class="f-hi">
-            <path transform="translate(182 34)" d="M0-11L3-3 11 0 3 3 0 11-3 3-11 0-3-3Z"/>
-            <path transform="translate(14 172) scale(.7)" d="M0-11L3-3 11 0 3 3 0 11-3 3-11 0-3-3Z"/>
-          </g>
-          <g transform="translate(8 36)">
-            <g class="s-deep" fill="none" stroke-width="5" stroke-linecap="round"><path d="M80 27c-7-7 7-11 0-18"/><path d="M100 24c-7-7 7-11 0-18"/><path d="M120 27c-7-7 7-11 0-18"/></g>
-            <use class="f-pop-deep" href="#cooker" transform="translate(7 7)"/>
-            <use class="f-deep" href="#cooker"/>
-            <g class="f-hi"><path d="M52 74 Q100 30 148 74Z"/><rect x="90" y="36" width="20" height="11" rx="5.5"/></g>
-            <circle class="f-paper" cx="100" cy="112" r="12"/>
-            <path class="s-pop" d="M100 112l7-8" stroke-width="4" stroke-linecap="round"/>
-          </g>
-        </svg>
+        <svg class="pot" aria-hidden="true" viewBox="0 0 200 200"><use href="#pot-art"/></svg>
       </header>
 
       <div class="table">
@@ -260,8 +283,13 @@
       </fieldset>
 
       <fieldset id="cohost-wrap" hidden>
-        <legend>Co-hosts</legend>
-        <p class="hint">Co-hosts can edit these details, request and assign dishes, change anyone's dish and remove people. They can't pick other co-hosts.</p>
+        <legend>Hosts</legend>
+        <label>Who's hosting?
+          <select name="owner"></select>
+        </label>
+        <p id="owner-note" class="notice small" hidden></p>
+        <p class="legend-2">Co-hosts</p>
+        <p class="hint">Co-hosts can edit these details, request and assign dishes, change anyone's dish and remove people. They can't pick other co-hosts or change who's hosting.</p>
         <div id="cohost-boxes" class="checks"></div>
         <p id="cohost-none" class="hint" hidden>Nobody else has opened the invite link yet. Once they have, pick your co-hosts here.</p>
       </fieldset>

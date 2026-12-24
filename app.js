@@ -117,8 +117,12 @@ const myName = () => (account.name || account.email.split('@')[0] || 'Guest').sl
 
 /* ---------- Views ---------- */
 
+const FRONT_VIEWS = ['signin', 'gate', 'missing'];
+
 function show(view) {
-  for (const id of ['loading', 'signin', 'gate', 'missing', 'potluck']) $(id).hidden = id !== view;
+  for (const id of ['loading', ...FRONT_VIEWS, 'potluck']) $(id).hidden = id !== view;
+  // Signing in and the join-or-start page share one flyer.
+  $('front').hidden = !FRONT_VIEWS.includes(view);
 }
 
 function applyTheme(id) {
@@ -579,8 +583,13 @@ function renderPeople() {
     ? rows
     : [el('li', { class: 'empty', text: "Nobody has said they're coming yet." })]));
 
+  // Outside the list of people coming, say who the hosts are in words.
+  const named = (p) => {
+    const notes = [p.uid === account.uid ? 'you' : '', roleOf(p.uid).toLowerCase()].filter(Boolean);
+    return notes.length ? `${p.name} (${notes.join(', ')})` : p.name;
+  };
   const line = (title, list) => (list.length
-    ? el('p', { class: 'rest' }, el('strong', { text: `${title}: ` }), list.map(label).join(', '))
+    ? el('p', { class: 'rest' }, el('strong', { text: `${title}: ` }), list.map(named).join(', '))
     : null);
   $('people-rest').replaceChildren(...[
     line('No reply yet', people.filter((p) => !p.rsvp)),
@@ -592,7 +601,7 @@ function renderPeople() {
   if ($('people-dialog').open) renderPeopleDialog();
 }
 
-// Hosts can take anyone off the list except themselves and the person who made the potluck.
+// Hosts can take anyone off the list except themselves and the host.
 const removable = (uid) => uid !== account.uid && uid !== state.meta.uid;
 
 function renderPeopleDialog() {
@@ -997,12 +1006,28 @@ function openHostDialog() {
     .sort((a, b) => a.name.localeCompare(b.name));
   $('cohost-wrap').hidden = !isOwner();
   $('cohost-none').hidden = others.length > 0;
+  // Whoever starts a potluck can hand the hosting to someone who has joined.
+  form.owner.replaceChildren(
+    el('option', { value: ev.uid, text: `Me (${myName()})` }),
+    ...others.map((m) => el('option', { value: m.uid, text: m.name })));
+  form.owner.value = ev.uid;
+  syncOwnerNote();
   $('cohost-boxes').replaceChildren(...others.map((m) =>
     el('label', {},
       el('input', { type: 'checkbox', name: 'cohost', value: m.uid, checked: Boolean(ev.cohosts?.[m.uid]) }),
       m.name)));
   showError('host-error', '');
   $('host-dialog').showModal();
+}
+
+function syncOwnerNote() {
+  const form = $('host-form');
+  const chosen = form.owner.selectedOptions[0];
+  const handing = Boolean(chosen) && form.owner.value !== state.meta.uid;
+  $('owner-note').hidden = !handing;
+  if (handing) {
+    $('owner-note').textContent = `${chosen.textContent} becomes the host when you save. You stay on as a co-host, and only ${chosen.textContent} can change who's hosting after that.`;
+  }
 }
 
 async function submitHost(e) {
@@ -1025,9 +1050,17 @@ async function submitHost(e) {
     theme: form.querySelector('input[name="theme"]:checked')?.value || 'classic',
     categories: cats,
   };
+  let newHost = '';
   if (isOwner()) {
     meta.cohosts = Object.fromEntries(
       [...form.querySelectorAll('input[name="cohost"]:checked')].map((box) => [box.value, true]));
+    if (form.owner.value && form.owner.value !== state.meta.uid) {
+      // Handing over: they become the host, and you stay on as a co-host.
+      newHost = form.owner.selectedOptions[0].textContent;
+      meta.uid = form.owner.value;
+      delete meta.cohosts[meta.uid];
+      meta.cohosts[account.uid] = true;
+    }
   }
   if (!meta.name) {
     showError('host-error', 'Give the potluck a name.');
@@ -1041,7 +1074,7 @@ async function submitHost(e) {
     return;
   }
   $('host-dialog').close();
-  toast('Details saved');
+  toast(newHost ? `${newHost} is now the host` : 'Details saved');
 }
 
 async function copyInviteLink() {
@@ -1065,6 +1098,7 @@ async function showGate() {
   $('new-form').hidden = !canHost;
   $('not-host').hidden = canHost;
   $('not-host-email').textContent = account.email || 'This account';
+  $('not-host-key').textContent = (account.email || '').toLowerCase().replaceAll('.', ',');
 }
 
 function submitJoin(e) {
@@ -1101,7 +1135,7 @@ async function submitNew(e) {
   } catch (err) {
     console.error(err);
     showError('new-error', /permission/i.test(err.code || err.message)
-      ? "This account isn't on the hosts list, so it can't start a potluck."
+      ? "This account isn't on this site's list of people who can start a potluck."
       : SAVE_FAILED);
     return;
   }
@@ -1181,6 +1215,7 @@ function wire() {
   $('dish-pass').addEventListener('click', () => changeDish({ uid: '', name: '' }, 'Back on the list for someone else'));
   $('dish-cancel').addEventListener('click', () => $('dish-dialog').close());
   $('host-form').addEventListener('submit', submitHost);
+  $('host-form').owner.addEventListener('change', syncOwnerNote);
   $('host-cancel').addEventListener('click', () => $('host-dialog').close());
   // Picking a colour set previews it; closing without saving puts the saved one back.
   $('host-dialog').addEventListener('close', () => applyTheme(state.meta?.theme));
