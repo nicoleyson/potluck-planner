@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Potluck Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="cloth" aria-hidden="true"></div>
+
+  <p id="banner" class="banner" hidden>
+    Preview mode. This list is saved only in this browser, so guests can't see it yet.
+    The README explains how to turn on sharing.
+  </p>
+
+  <main>
+    <p id="loading" class="loading">Setting the table…</p>
+
+    <!-- First visit: nobody has set this potluck up yet -->
+    <section id="setup" class="setup" hidden>
+      <h1>Set up your potluck</h1>
+      <p class="lede">You'll be the host. Guests get a link where they say what they're bringing.</p>
+      <form id="setup-form" class="stack">
+        <label>What's it called?
+          <input name="name" required maxlength="80" placeholder="Friendsgiving at Sam's" autocomplete="off">
+        </label>
+        <div class="pair">
+          <label>Date <input name="date" type="date"></label>
+          <label>Start time <input name="time" type="time"></label>
+        </div>
+        <label>Where?
+          <input name="place" maxlength="120" placeholder="Sam's place" autocomplete="off">
+        </label>
+        <p id="setup-error" class="error" role="alert" hidden></p>
+        <button class="btn primary" type="submit">Create potluck</button>
+      </form>
+    </section>
+
+    <div id="potluck" class="layout" hidden>
+      <header class="event">
+        <p id="ev-countdown" class="countdown" hidden></p>
+        <h1 id="ev-name"></h1>
+        <p id="ev-when" class="when"></p>
+        <p id="ev-place" class="where"></p>
+        <p id="ev-note" class="note"></p>
+        <p id="ev-summary" class="summary"></p>
+        <div class="event-actions">
+          <button id="bring-btn" class="btn primary" type="button">Bring a dish</button>
+          <button id="host-btn" class="btn" type="button" hidden>Edit potluck details</button>
+        </div>
+      </header>
+
+      <div class="table">
+        <div id="cats"></div>
+        <p class="fineprint">Your name and dish are visible to anyone who has this link.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add or edit a dish -->
+  <dialog id="dish-dialog" aria-labelledby="dish-title">
+    <form id="dish-form" class="stack">
+      <h2 id="dish-title">What are you bringing?</h2>
+      <label>Your name
+        <input name="name" required maxlength="40" autocomplete="given-name">
+      </label>
+      <label>Kind of dish
+        <select name="cat" required></select>
+      </label>
+      <label>The dish
+        <input name="dish" required maxlength="80" placeholder="Roasted squash salad" autocomplete="off">
+      </label>
+      <fieldset>
+        <legend>Good to know</legend>
+        <div id="tag-boxes" class="checks"></div>
+      </fieldset>
+      <p id="dish-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="dish-save" class="btn primary" type="submit">Add my dish</button>
+        <button id="dish-cancel" class="btn" type="button">Cancel</button>
+        <button id="dish-remove" class="btn danger" type="button" hidden>Remove dish</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Host: edit the event -->
+  <dialog id="host-dialog" aria-labelledby="host-title">
+    <form id="host-form" class="stack">
+      <h2 id="host-title">Potluck details</h2>
+
+      <div id="links" class="links" hidden>
+        <label>Guest link, for the group chat
+          <span class="copyrow">
+            <input id="guest-link" readonly>
+            <button class="btn" type="button" data-copy="guest-link">Copy guest link</button>
+          </span>
+        </label>
+        <label id="host-link-wrap">Host link, just for you
+          <span class="copyrow">
+            <input id="host-link" readonly>
+            <button class="btn" type="button" data-copy="host-link">Copy host link</button>
+          </span>
+          <span class="hint">Save this somewhere. It's the only way to edit the potluck from another device.</span>
+        </label>
+      </div>
+
+      <label>Name
+        <input name="name" required maxlength="80" autocomplete="off">
+      </label>
+      <div class="pair">
+        <label>Date <input name="date" type="date"></label>
+        <label>Start time <input name="time" type="time"></label>
+      </div>
+      <label>Where?
+        <input name="place" maxlength="120" autocomplete="off">
+      </label>
+      <label>Note to guests
+        <textarea name="note" rows="3" maxlength="400" placeholder="Bring a serving spoon. The oven is free until 5."></textarea>
+      </label>
+
+      <fieldset>
+        <legend>What's needed, and how many</legend>
+        <div id="cat-rows" class="cat-rows"></div>
+        <button id="cat-add" class="btn small" type="button">Add a category</button>
+      </fieldset>
+
+      <p id="host-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="btn primary" type="submit">Save details</button>
+        <button id="host-cancel" class="btn" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
