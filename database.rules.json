@@ -10,7 +10,7 @@
       "$code": {
         ".read": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true",
         "meta": {
-          ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && newData.exists() && (data.exists() ? data.child('uid').val() === auth.uid && (newData.child('uid').val() === auth.uid || root.child('potlucks').child($code).child('members').child(newData.child('uid').val()).exists()) : newData.child('uid').val() === auth.uid && root.child('hosts').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true)",
+          ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && newData.exists() && newData.child('uid').val() === auth.uid && (data.exists() ? data.child('uid').val() === auth.uid : root.child('hosts').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true)",
           ".validate": "newData.hasChildren(['name', 'uid', 'createdAt'])",
           "name": {
             ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80",
@@ -70,6 +70,9 @@
             "$uid": {
               ".validate": "newData.isBoolean()"
             }
+          },
+          "host": {
+            ".validate": "newData.isString() && root.child('potlucks').child($code).child('members').child(newData.val()).exists()"
           }
         },
         "members": {

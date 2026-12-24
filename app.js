@@ -111,7 +111,11 @@ let rsvpShown = '';
 const isOwner = () => Boolean(state.meta && state.meta.uid === account.uid);
 // The host and any co-hosts can run the potluck. Only the host picks co-hosts.
 const isHost = () => isOwner() || Boolean(state.meta?.cohosts?.[account.uid]);
-const roleOf = (uid) => (uid === state.meta.uid ? 'Host' : state.meta.cohosts?.[uid] ? 'Co-host' : '');
+// Whoever starts a potluck is its admin. They host it unless they pick someone else.
+const hostUid = () => state.meta.host || state.meta.uid;
+const roleOf = (uid) => (uid === hostUid() ? 'Host'
+  : uid === state.meta.uid ? 'Admin'
+  : state.meta.cohosts?.[uid] ? 'Co-host' : '');
 // Signed-in guests go by their Google name, so nobody is asked to type one.
 const myName = () => (account.name || account.email.split('@')[0] || 'Guest').slice(0, 40);
 
@@ -601,8 +605,8 @@ function renderPeople() {
   if ($('people-dialog').open) renderPeopleDialog();
 }
 
-// Hosts can take anyone off the list except themselves and the host.
-const removable = (uid) => uid !== account.uid && uid !== state.meta.uid;
+// Hosts can take anyone off the list except themselves and the admin. Only the admin can remove the host.
+const removable = (uid) => uid !== account.uid && uid !== state.meta.uid && (isOwner() || uid !== hostUid());
 
 function renderPeopleDialog() {
   const status = { yes: 'Coming', no: "Can't come" };
@@ -627,8 +631,11 @@ function renderPeopleDialog() {
 async function removePerson(person) {
   try {
     await db.set(`potlucks/${code}/members/${person.uid}`, null);
-    if (isOwner() && state.meta.cohosts?.[person.uid]) {
-      await db.set(`potlucks/${code}/meta/cohosts/${person.uid}`, null);
+    if (isOwner() && (state.meta.cohosts?.[person.uid] || state.meta.host === person.uid)) {
+      await db.update(`potlucks/${code}/meta`, {
+        cohosts: { ...state.meta.cohosts, [person.uid]: null },
+        ...(state.meta.host === person.uid ? { host: null } : {}),
+      });
     }
   } catch (err) {
     console.error(err);
@@ -1006,16 +1013,16 @@ function openHostDialog() {
     .sort((a, b) => a.name.localeCompare(b.name));
   $('cohost-wrap').hidden = !isOwner();
   $('cohost-none').hidden = others.length > 0;
-  // Whoever starts a potluck can hand the hosting to someone who has joined.
+  // The admin picks the host from the people who have joined.
   form.owner.replaceChildren(
     el('option', { value: ev.uid, text: `Me (${myName()})` }),
     ...others.map((m) => el('option', { value: m.uid, text: m.name })));
-  form.owner.value = ev.uid;
-  syncOwnerNote();
+  form.owner.value = others.some((m) => m.uid === ev.host) ? ev.host : ev.uid;
   $('cohost-boxes').replaceChildren(...others.map((m) =>
     el('label', {},
       el('input', { type: 'checkbox', name: 'cohost', value: m.uid, checked: Boolean(ev.cohosts?.[m.uid]) }),
       m.name)));
+  syncOwnerNote();
   showError('host-error', '');
   $('host-dialog').showModal();
 }
@@ -1023,11 +1030,17 @@ function openHostDialog() {
 function syncOwnerNote() {
   const form = $('host-form');
   const chosen = form.owner.selectedOptions[0];
-  const handing = Boolean(chosen) && form.owner.value !== state.meta.uid;
-  $('owner-note').hidden = !handing;
-  if (handing) {
-    $('owner-note').textContent = `${chosen.textContent} becomes the host when you save. You stay on as a co-host, and only ${chosen.textContent} can change who's hosting after that.`;
+  const other = Boolean(chosen) && form.owner.value !== state.meta.uid;
+  $('owner-note').hidden = !other;
+  if (other) {
+    $('owner-note').textContent = `${chosen.textContent} is shown as the host and gets the host controls. You stay the admin, so you can change this any time.`;
   }
+  // The host already has every co-host power, so their box is ticked and locked.
+  form.querySelectorAll('input[name="cohost"]').forEach((box) => {
+    const isPick = other && box.value === form.owner.value;
+    if (isPick) box.checked = true;
+    box.disabled = isPick;
+  });
 }
 
 async function submitHost(e) {
@@ -1054,12 +1067,12 @@ async function submitHost(e) {
   if (isOwner()) {
     meta.cohosts = Object.fromEntries(
       [...form.querySelectorAll('input[name="cohost"]:checked')].map((box) => [box.value, true]));
-    if (form.owner.value && form.owner.value !== state.meta.uid) {
-      // Handing over: they become the host, and you stay on as a co-host.
-      newHost = form.owner.selectedOptions[0].textContent;
-      meta.uid = form.owner.value;
-      delete meta.cohosts[meta.uid];
-      meta.cohosts[account.uid] = true;
+    // The host is stored beside the admin, and gets the same powers as a co-host.
+    const pick = form.owner.value !== state.meta.uid ? form.owner.value : '';
+    meta.host = pick || null;
+    if (pick) meta.cohosts[pick] = true;
+    if (pick !== (state.meta.host || '')) {
+      newHost = pick ? form.owner.selectedOptions[0].textContent : 'You';
     }
   }
   if (!meta.name) {
@@ -1074,7 +1087,7 @@ async function submitHost(e) {
     return;
   }
   $('host-dialog').close();
-  toast(newHost ? `${newHost} is now the host` : 'Details saved');
+  toast(newHost ? `${newHost} ${newHost === 'You' ? 'are' : 'is'} now the host` : 'Details saved');
 }
 
 async function copyInviteLink() {
