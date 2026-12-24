@@ -1,0 +1,84 @@
+# Publishes the site to GitHub Pages on every push to main.
+# config.js isn't in the repo: it's built here from four repo secrets
+# (Settings → Secrets and variables → Actions → New repository secret):
+#   FIREBASE_API_KEY, FIREBASE_APP_ID, FIREBASE_PROJECT_ID, FIREBASE_DATABASE_URL
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Check the scripts and rules parse
+        run: |
+          for f in app store-local store-firebase; do
+            cp "$f.js" "$RUNNER_TEMP/$f.mjs"
+            node --check "$RUNNER_TEMP/$f.mjs"
+          done
+          node -e 'JSON.parse(require("fs").readFileSync("database.rules.json", "utf8"))'
+
+      - name: Write config.js from secrets
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_DATABASE_URL: ${{ secrets.FIREBASE_DATABASE_URL }}
+        run: |
+          node -e '
+            const e = process.env;
+            const need = ["FIREBASE_API_KEY", "FIREBASE_APP_ID", "FIREBASE_PROJECT_ID", "FIREBASE_DATABASE_URL"];
+            const missing = need.filter((k) => !e[k]);
+            if (missing.length) { console.error("Missing repo secrets: " + missing.join(", ")); process.exit(1); }
+            const config = {
+              apiKey: e.FIREBASE_API_KEY.trim(),
+              authDomain: e.FIREBASE_PROJECT_ID.trim() + ".firebaseapp.com",
+              databaseURL: e.FIREBASE_DATABASE_URL.trim(),
+              projectId: e.FIREBASE_PROJECT_ID.trim(),
+              appId: e.FIREBASE_APP_ID.trim(),
+            };
+            require("fs").writeFileSync("config.js", "export const firebaseConfig = " + JSON.stringify(config, null, 2) + ";\n");
+          '
+
+      - name: Collect site files
+        run: |
+          mkdir _site
+          cp index.html app.js store-local.js store-firebase.js styles.css config.js _site/
+          # Stamp this version on the page's links so browsers never mix old and new files
+          v="${GITHUB_SHA::8}"
+          sed -i -E "s#(href|src)=\"(styles\.css|app\.js)\"#\1=\"\2?v=$v\"#g" _site/index.html
+          grep -q "styles.css?v=$v" _site/index.html && grep -q "app.js?v=$v" _site/index.html
+          # ...and on the files app.js loads, so a cached old file never meets a new app.js
+          sed -i -E "s#'\./(store-firebase|store-local|config)\.js'#'./\1.js?v=$v'#g" _site/app.js
+          grep -q "store-firebase.js?v=$v" _site/app.js && grep -q "store-local.js?v=$v" _site/app.js && grep -q "config.js?v=$v" _site/app.js
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

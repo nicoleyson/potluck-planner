@@ -1,36 +1,151 @@
 {
   "rules": {
-    "potluck": {
-      "private": {
-        "hostKey": {
-          ".read": false,
-          ".write": "auth != null && !data.exists()",
-          ".validate": "newData.isString() && newData.val().length >= 24 && newData.val().length <= 64"
-        }
-      },
-      "hosts": {
-        "$uid": {
-          ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && auth.uid === $uid && newData.val() === root.child('potluck/private/hostKey').val()"
-        }
-      },
-      "event": {
-        ".read": true,
-        ".write": "auth != null && root.child('potluck/hosts').child(auth.uid).exists()",
-        ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 80"
-      },
-      "dishes": {
-        ".read": true,
-        "$id": {
-          ".write": "auth != null && (root.child('potluck/hosts').child(auth.uid).exists() || !data.exists() || data.child('uid').val() === auth.uid)",
-          ".validate": "newData.hasChildren(['name', 'dish', 'cat', 'tags', 'uid', 'ts'])",
-          "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
-          "dish": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80" },
-          "cat": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "tags": { ".validate": "newData.isString() && newData.val().length <= 120" },
-          "uid": { ".validate": "newData.val() === auth.uid || (data.exists() && newData.val() === data.val())" },
-          "ts": { ".validate": "newData.isNumber()" },
-          "$other": { ".validate": false }
+    "hosts": {
+      "$key": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && $key === auth.token.email.toLowerCase().replace('.', ',')",
+        ".write": false
+      }
+    },
+    "potlucks": {
+      "$code": {
+        ".read": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true",
+        "meta": {
+          ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && newData.exists() && newData.child('uid').val() === auth.uid && (data.exists() ? data.child('uid').val() === auth.uid : root.child('hosts').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true)",
+          ".validate": "newData.hasChildren(['name', 'uid', 'createdAt'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80",
+            ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('potlucks').child($code).child('meta').exists() && root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true && newData.exists()"
+          },
+          "date": {
+            ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 10",
+            ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('potlucks').child($code).child('meta').exists() && root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true && newData.exists()"
+          },
+          "time": {
+            ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 5",
+            ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('potlucks').child($code).child('meta').exists() && root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true && newData.exists()"
+          },
+          "place": {
+            ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 120",
+            ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('potlucks').child($code).child('meta').exists() && root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true && newData.exists()"
+          },
+          "note": {
+            ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 400",
+            ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('potlucks').child($code).child('meta').exists() && root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true && newData.exists()"
+          },
+          "theme": {
+            ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 20",
+            ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('potlucks').child($code).child('meta').exists() && root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true && newData.exists()"
+          },
+          "uid": {
+            ".validate": "newData.isString()"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())"
+          },
+          "categories": {
+            "$cat": {
+              ".validate": "newData.hasChildren(['name', 'want', 'order'])",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+              },
+              "want": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30"
+              },
+              "order": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              },
+              "ideas": {
+                ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 300"
+              }
+            },
+            ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('potlucks').child($code).child('meta').exists() && root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true"
+          },
+          "$other": {
+            ".validate": false
+          },
+          "cohosts": {
+            "$uid": {
+              ".validate": "newData.isBoolean()"
+            }
+          }
+        },
+        "members": {
+          "$uid": {
+            ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('potlucks').child($code).child('meta').exists() && (auth.uid === $uid || ((root.child('potlucks').child($code).child('meta').child('uid').val() === auth.uid || root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true) && !newData.exists()))",
+            ".validate": "newData.hasChildren(['name'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+            },
+            "photo": {
+              ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 300"
+            },
+            "$other": {
+              ".validate": false
+            },
+            "group": {
+              ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 40"
+            },
+            "needs": {
+              ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 120"
+            },
+            "needsNote": {
+              ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 120"
+            },
+            "rsvp": {
+              ".validate": "newData.isString() && (newData.val() === 'yes' || newData.val() === 'no' || newData.val() === '')"
+            }
+          }
+        },
+        "dishes": {
+          "$id": {
+            ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('potlucks').child($code).child('meta').exists() && ((root.child('potlucks').child($code).child('meta').child('uid').val() === auth.uid || root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true) || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === '' && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() !== '' && root.child('potlucks').child($code).child('members').child(auth.uid).child('group').isString() && root.child('potlucks').child($code).child('members').child(auth.uid).child('group').val().length > 0 && root.child('potlucks').child($code).child('groups').child(root.child('potlucks').child($code).child('members').child(auth.uid).child('group').val()).exists() && root.child('potlucks').child($code).child('members').child(data.child('uid').val()).child('group').val() === root.child('potlucks').child($code).child('members').child(auth.uid).child('group').val()))",
+            ".validate": "newData.hasChildren(['name', 'dish', 'cat', 'tags', 'uid', 'by', 'ts'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 40"
+            },
+            "dish": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80"
+            },
+            "cat": {
+              ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 40"
+            },
+            "tags": {
+              ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 120"
+            },
+            "uid": {
+              ".validate": "newData.isString() && (newData.val() === '' || newData.val() === auth.uid || (data.exists() && newData.val() === data.val()) || (root.child('potlucks').child($code).child('meta').child('uid').val() === auth.uid || root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true))"
+            },
+            "by": {
+              ".validate": "newData.isString() && (newData.val() === '' || (data.exists() && newData.val() === data.val()) || (newData.val() === auth.uid && (root.child('potlucks').child($code).child('meta').child('uid').val() === auth.uid || root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true)))"
+            },
+            "ts": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "groups": {
+          "$gid": {
+            ".write": "$code.matches(/^[a-z0-9-]{12,40}$/) && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('potlucks').child($code).child('meta').exists() && ((root.child('potlucks').child($code).child('meta').child('uid').val() === auth.uid || root.child('potlucks').child($code).child('meta').child('cohosts').child(auth.uid).val() === true) || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && root.child('potlucks').child($code).child('members').child(auth.uid).child('group').val() === $gid))",
+            ".validate": "newData.hasChildren(['name', 'size', 'uid'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "size": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 30"
+            },
+            "uid": {
+              ".validate": "newData.isString()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     }

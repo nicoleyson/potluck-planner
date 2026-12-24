@@ -1,0 +1,2 @@
+# Your real Firebase settings live here. GitHub gets them from repo secrets at deploy time.
+config.js

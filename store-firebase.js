@@ -1,78 +1,59 @@
-// Shared storage: a Firebase Realtime Database, with anonymous sign-in so each
-// device gets an id. The rules in database.rules.json decide who may write what:
-// guests can change only their own dishes, and only hosts can change the event.
+// Shared storage: a Firebase Realtime Database with Google sign-in.
+// database.rules.json decides who may read and write what.
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  getDatabase, ref, onValue, set, update, push, remove, serverTimestamp,
+  getAuth, onAuthStateChanged, signInWithPopup, signOut, GoogleAuthProvider,
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {
+  getDatabase, ref, onValue, get, set, update, push, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
-const ROOT = 'potluck';
+// Only real Google profile photos are ever shown, never arbitrary links.
+const PHOTO = /^https:\/\/lh3\.googleusercontent\.com\/[-\w./=~%]+$/;
 
-const randomKey = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-
-export async function createStore(config, onChange) {
+// Resolves to { signIn } when nobody is signed in yet, otherwise { account, db }.
+export async function connect(config) {
   const app = initializeApp(config);
-  const { user } = await signInAnonymously(getAuth(app));
-  const uid = user.uid;
-  const db = getDatabase(app);
-  const at = (path) => ref(db, `${ROOT}/${path}`);
+  const auth = getAuth(app);
+  const user = await new Promise((resolve) => {
+    const stop = onAuthStateChanged(auth, (u) => { stop(); resolve(u); });
+  });
 
-  const state = { event: null, dishes: {}, isHost: false, uid };
-  const loaded = { event: false, dishes: false };
-  const emit = () => {
-    if (loaded.event && loaded.dishes) onChange({ ...state });
-  };
+  if (!user || user.isAnonymous) {
+    return { signIn: () => signInWithPopup(auth, new GoogleAuthProvider()) };
+  }
 
-  onValue(at('event'), (snap) => {
-    state.event = snap.val();
-    loaded.event = true;
-    emit();
-  });
-  onValue(at('dishes'), (snap) => {
-    state.dishes = snap.val() || {};
-    loaded.dishes = true;
-    emit();
-  });
-  onValue(at(`hosts/${uid}`), (snap) => {
-    state.isHost = snap.exists();
-    emit();
-  });
+  const database = getDatabase(app);
+  const at = (path) => ref(database, path);
+  const photo = user.photoURL || '';
 
   return {
-    // First person to set the potluck up becomes its host.
-    async claimHost() {
-      const key = randomKey();
-      try {
-        await set(at('private/hostKey'), key);
-      } catch {
-        throw new Error('already-claimed');
-      }
-      await set(at(`hosts/${uid}`), key);
-      return key;
+    account: {
+      uid: user.uid,
+      name: user.displayName || '',
+      photo: photo.length <= 300 && PHOTO.test(photo) ? photo : '',
+      email: user.email || '',
+      // Hosts are listed by email in the database (see README). The rules enforce
+      // this; asking here only lets the page explain it up front.
+      async canHost() {
+        const key = (user.email || '').toLowerCase().replaceAll('.', ',');
+        try {
+          return (await get(at(`hosts/${key}`))).val() === true;
+        } catch {
+          return false;
+        }
+      },
+      signOut: () => signOut(auth),
     },
-    // Opening the host link on a new device registers that device as a host.
-    async becomeHost(key) {
-      try {
-        await set(at(`hosts/${uid}`), key);
-        return true;
-      } catch {
-        return false;
-      }
-    },
-    saveEvent(event) {
-      return set(at('event'), event);
-    },
-    addDish(dish) {
-      return set(push(at('dishes')), { ...dish, uid, ts: serverTimestamp() });
-    },
-    updateDish(id, dish) {
-      return update(at(`dishes/${id}`), dish);
-    },
-    removeDish(id) {
-      return remove(at(`dishes/${id}`));
+    db: {
+      watch(path, cb, onError) {
+        onValue(at(path), (snap) => cb(snap.val()), (err) => onError?.(err));
+      },
+      set: (path, value) => set(at(path), value),
+      update: (path, value) => update(at(path), value),
+      add: (path, value) => set(push(at(path)), value),
+      stamp: () => serverTimestamp(),
     },
   };
 }

@@ -7,25 +7,41 @@
   <title>Potluck Planner</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="cloth" aria-hidden="true"></div>
-
   <p id="banner" class="banner" hidden>
-    Preview mode. This list is saved only in this browser, so guests can't see it yet.
-    The README explains how to turn on sharing.
+    Demo mode. There's no sign-in, and this list is saved only in this browser.
+    The README explains how to connect it for real.
   </p>
 
   <main>
     <p id="loading" class="loading">Setting the table…</p>
 
-    <!-- First visit: nobody has set this potluck up yet -->
-    <section id="setup" class="setup" hidden>
-      <h1>Set up your potluck</h1>
-      <p class="lede">You'll be the host. Guests get a link where they say what they're bringing.</p>
-      <form id="setup-form" class="stack">
+    <!-- Step 1: sign in -->
+    <section id="signin" class="front" hidden>
+      <h1>Potluck Planner</h1>
+      <p class="lede">Sign in so everyone knows who's bringing what.</p>
+      <button id="google-signin" class="btn primary" type="button">Sign in with Google</button>
+      <p class="hint">Other guests see your name and photo. Your email stays hidden from them.</p>
+    </section>
+
+    <!-- Step 2: join a potluck, or host one -->
+    <section id="gate" class="front" hidden>
+      <h1>Potluck Planner</h1>
+
+      <form id="join-form" class="stack">
+        <h2>Join a potluck</h2>
+        <label>Invite link or code
+          <input id="join-code" required autocomplete="off" placeholder="Paste the link your host sent">
+        </label>
+        <p id="join-error" class="error" role="alert" hidden></p>
+        <button class="btn primary" type="submit">Open potluck</button>
+      </form>
+
+      <form id="new-form" class="stack" hidden>
+        <h2>Host a new potluck</h2>
         <label>What's it called?
           <input name="name" required maxlength="80" placeholder="Friendsgiving at Sam's" autocomplete="off">
         </label>
@@ -36,45 +52,117 @@
         <label>Where?
           <input name="place" maxlength="120" placeholder="Sam's place" autocomplete="off">
         </label>
-        <p id="setup-error" class="error" role="alert" hidden></p>
+        <p id="new-error" class="error" role="alert" hidden></p>
         <button class="btn primary" type="submit">Create potluck</button>
       </form>
+
+      <p id="not-host" class="notice" hidden>
+        <span id="not-host-email"></span> isn't on the hosts list, so it can't start a potluck.
+        You can still join one with an invite link.
+      </p>
+
+      <p class="account"></p>
     </section>
 
+    <!-- The invite link didn't lead anywhere -->
+    <section id="missing" class="front" hidden>
+      <h1>No potluck here</h1>
+      <p class="lede">That invite link doesn't match a potluck. Check the link with your host.</p>
+      <button id="missing-back" class="btn primary" type="button">Back to start</button>
+    </section>
+
+    <!-- The potluck -->
     <div id="potluck" class="layout" hidden>
       <header class="event">
-        <p id="ev-countdown" class="countdown" hidden></p>
-        <h1 id="ev-name"></h1>
-        <p id="ev-when" class="when"></p>
-        <p id="ev-place" class="where"></p>
-        <p id="ev-note" class="note"></p>
-        <p id="ev-summary" class="summary"></p>
-        <div class="event-actions">
-          <button id="bring-btn" class="btn primary" type="button">Bring a dish</button>
-          <button id="host-btn" class="btn" type="button" hidden>Edit potluck details</button>
+        <div class="event-in">
+          <p id="ev-countdown" class="countdown" hidden></p>
+          <h1 id="ev-name"></h1>
+          <p id="ev-when" class="when"></p>
+          <p id="ev-place" class="where"></p>
+          <p id="cal-row" class="cal" hidden><button id="cal-btn" class="link" type="button">Add to calendar</button></p>
+          <p id="ev-note" class="note"></p>
+          <div id="rsvp" class="rsvp" role="group" aria-label="Your reply"></div>
+          <p id="ev-summary" class="summary"></p>
+          <div class="event-actions">
+            <button id="bring-btn" class="btn primary" type="button">Bring a dish</button>
+            <button id="assign-btn" class="btn" type="button" hidden>Assign a dish</button>
+            <button id="host-btn" class="btn" type="button" hidden>Edit potluck details</button>
+          </div>
         </div>
+        <svg class="pot" aria-hidden="true" viewBox="0 0 200 200">
+          <defs>
+            <pattern id="dots-pop" width="10" height="10" patternUnits="userSpaceOnUse"><circle class="f-pop" cx="5" cy="5" r="3"/></pattern>
+            <pattern id="dots-hi" width="10" height="10" patternUnits="userSpaceOnUse"><circle class="f-hi" cx="5" cy="5" r="3"/></pattern>
+            <clipPath id="sun"><circle cx="116" cy="120" r="80"/></clipPath>
+            <g id="cooker"><path d="M52 74 Q100 30 148 74Z"/><rect x="90" y="36" width="20" height="11" rx="5.5"/><rect x="44" y="72" width="112" height="10" rx="5"/><path d="M48 80h104v44a16 16 0 0 1-16 16H64a16 16 0 0 1-16-16z"/><rect x="26" y="90" width="26" height="14" rx="7"/><rect x="148" y="90" width="26" height="14" rx="7"/><rect x="62" y="136" width="16" height="10" rx="3"/><rect x="122" y="136" width="16" height="10" rx="3"/></g>
+          </defs>
+          <!-- Dotted paper circle behind a solid sun; the dots change colour where they overlap -->
+          <circle class="f-paper" cx="80" cy="96" r="80"/>
+          <circle cx="80" cy="96" r="80" fill="url(#dots-pop)"/>
+          <circle class="f-pop" cx="116" cy="120" r="80"/>
+          <circle cx="80" cy="96" r="80" fill="url(#dots-hi)" clip-path="url(#sun)"/>
+          <g class="f-hi">
+            <path transform="translate(182 34)" d="M0-11L3-3 11 0 3 3 0 11-3 3-11 0-3-3Z"/>
+            <path transform="translate(14 172) scale(.7)" d="M0-11L3-3 11 0 3 3 0 11-3 3-11 0-3-3Z"/>
+          </g>
+          <g transform="translate(8 36)">
+            <g class="s-deep" fill="none" stroke-width="5" stroke-linecap="round"><path d="M80 27c-7-7 7-11 0-18"/><path d="M100 24c-7-7 7-11 0-18"/><path d="M120 27c-7-7 7-11 0-18"/></g>
+            <use class="f-pop-deep" href="#cooker" transform="translate(7 7)"/>
+            <use class="f-deep" href="#cooker"/>
+            <g class="f-hi"><path d="M52 74 Q100 30 148 74Z"/><rect x="90" y="36" width="20" height="11" rx="5.5"/></g>
+            <circle class="f-paper" cx="100" cy="112" r="12"/>
+            <path class="s-pop" d="M100 112l7-8" stroke-width="4" stroke-linecap="round"/>
+          </g>
+        </svg>
       </header>
 
       <div class="table">
         <div id="cats"></div>
-        <p class="fineprint">Your name and dish are visible to anyone who has this link.</p>
+
+        <section class="people needs">
+          <h2><span>Dietary needs</span></h2>
+          <ul id="needs-list"></ul>
+          <button id="needs-btn" class="btn small" type="button">Add my dietary needs</button>
+        </section>
+
+        <section class="people who">
+          <h2><span>Who's in</span><span id="people-count" class="count"></span></h2>
+          <ul id="people"></ul>
+          <div id="people-rest"></div>
+          <div class="people-actions">
+            <button id="group-btn" class="btn small" type="button">Coming as a family or group?</button>
+            <button id="people-manage" class="btn small" type="button" hidden>Remove someone</button>
+          </div>
+        </section>
+
+        <p class="fineprint">Only people with the invite link can open this potluck.</p>
+        <p class="fineprint"><button id="leave" class="link" type="button">Join or host another potluck</button></p>
+        <p class="account fineprint"></p>
       </div>
     </div>
   </main>
 
-  <!-- Add or edit a dish -->
+  <!-- Add, assign or edit a dish -->
   <dialog id="dish-dialog" aria-labelledby="dish-title">
     <form id="dish-form" class="stack">
       <h2 id="dish-title">What are you bringing?</h2>
-      <label>Your name
-        <input name="name" required maxlength="40" autocomplete="given-name">
+      <label id="who-wrap" hidden>Who's bringing it?
+        <select name="who"></select>
+      </label>
+      <label id="name-wrap" hidden>Their name
+        <input name="name" maxlength="40" autocomplete="off">
       </label>
       <label>Kind of dish
         <select name="cat" required></select>
       </label>
       <label>The dish
-        <input name="dish" required maxlength="80" placeholder="Roasted squash salad" autocomplete="off">
+        <input name="dish" required maxlength="200" placeholder="Roasted squash salad" autocomplete="off">
+        <span id="dish-hint" class="hint" hidden>Asking for several things? Separate them with commas.</span>
       </label>
+      <div id="ideas" class="ideas" hidden>
+        <p>Ideas nobody has taken yet</p>
+        <div id="idea-list"></div>
+      </div>
       <fieldset>
         <legend>Good to know</legend>
         <div id="tag-boxes" class="checks"></div>
@@ -83,29 +171,66 @@
       <div class="dialog-actions">
         <button id="dish-save" class="btn primary" type="submit">Add my dish</button>
         <button id="dish-cancel" class="btn" type="button">Cancel</button>
+        <button id="dish-pass" class="btn danger" type="button" hidden>I can't bring it</button>
         <button id="dish-remove" class="btn danger" type="button" hidden>Remove dish</button>
       </div>
     </form>
   </dialog>
 
-  <!-- Host: edit the event -->
+  <!-- Dietary needs -->
+  <dialog id="needs-dialog" aria-labelledby="needs-title">
+    <form id="needs-form" class="stack">
+      <h2 id="needs-title">Dietary needs</h2>
+      <p>Tick anything that applies to you or anyone coming with you. The page shows these as a count, without your name.</p>
+      <div id="need-boxes" class="checks"></div>
+      <label>Anything else?
+        <input name="note" maxlength="120" placeholder="Shellfish allergy" autocomplete="off">
+      </label>
+      <p id="needs-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="btn primary" type="submit">Save</button>
+        <button id="needs-cancel" class="btn" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Coming as a family or group -->
+  <dialog id="group-dialog" aria-labelledby="group-title">
+    <form id="group-form" class="stack">
+      <h2 id="group-title">Coming as a group?</h2>
+      <p>A family or group shows as one name on the list, and the host sees how many people to expect.</p>
+      <label>I'm coming
+        <select name="choice"></select>
+      </label>
+      <div id="group-fields" class="stack" hidden>
+        <label>Group name
+          <input name="gname" maxlength="40" placeholder="The Lee family" autocomplete="off">
+        </label>
+        <label>How many people, including you?
+          <input name="size" type="number" min="1" max="30" value="2" inputmode="numeric">
+          <span class="hint">Anyone in the group can change these, and edit the dishes the group is bringing.</span>
+        </label>
+      </div>
+      <p id="group-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="btn primary" type="submit">Save</button>
+        <button id="group-cancel" class="btn" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Host: edit the potluck -->
   <dialog id="host-dialog" aria-labelledby="host-title">
     <form id="host-form" class="stack">
       <h2 id="host-title">Potluck details</h2>
 
-      <div id="links" class="links" hidden>
-        <label>Guest link, for the group chat
+      <div class="links">
+        <label>Invite link, for the group chat
           <span class="copyrow">
             <input id="guest-link" readonly>
-            <button class="btn" type="button" data-copy="guest-link">Copy guest link</button>
+            <button id="copy-link" class="btn" type="button">Copy invite link</button>
           </span>
-        </label>
-        <label id="host-link-wrap">Host link, just for you
-          <span class="copyrow">
-            <input id="host-link" readonly>
-            <button class="btn" type="button" data-copy="host-link">Copy host link</button>
-          </span>
-          <span class="hint">Save this somewhere. It's the only way to edit the potluck from another device.</span>
+          <span class="hint">The link works like a password, so only share it with guests.</span>
         </label>
       </div>
 
@@ -120,13 +245,25 @@
         <input name="place" maxlength="120" autocomplete="off">
       </label>
       <label>Note to guests
-        <textarea name="note" rows="3" maxlength="400" placeholder="Bring a serving spoon. The oven is free until 5."></textarea>
+        <textarea name="note" rows="3" maxlength="400"></textarea>
       </label>
+
+      <fieldset>
+        <legend>Colours</legend>
+        <div id="theme-boxes" class="themes"></div>
+      </fieldset>
 
       <fieldset>
         <legend>What's needed, and how many</legend>
         <div id="cat-rows" class="cat-rows"></div>
         <button id="cat-add" class="btn small" type="button">Add a category</button>
+      </fieldset>
+
+      <fieldset id="cohost-wrap" hidden>
+        <legend>Co-hosts</legend>
+        <p class="hint">Co-hosts can edit these details, request and assign dishes, change anyone's dish and remove people. They can't pick other co-hosts.</p>
+        <div id="cohost-boxes" class="checks"></div>
+        <p id="cohost-none" class="hint" hidden>Nobody else has opened the invite link yet. Once they have, pick your co-hosts here.</p>
       </fieldset>
 
       <p id="host-error" class="error" role="alert" hidden></p>
@@ -135,6 +272,34 @@
         <button id="host-cancel" class="btn" type="button">Cancel</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Host: take someone off the list -->
+  <dialog id="people-dialog" aria-labelledby="people-title">
+    <div class="stack">
+      <h2 id="people-title">Remove someone</h2>
+      <p>This takes a person off "Who's in". Their dishes stay on the list for you to edit. If they open the invite link again, they come back without a reply.</p>
+      <ul id="people-list"></ul>
+      <div class="dialog-actions">
+        <button id="people-close" class="btn primary" type="button">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Add the potluck to a calendar -->
+  <dialog id="cal-dialog" aria-labelledby="cal-title">
+    <div class="stack">
+      <h2 id="cal-title">Add to calendar</h2>
+      <p id="cal-what"></p>
+      <div class="cal-choices">
+        <a id="cal-google" class="btn primary" target="_blank" rel="noopener">Google Calendar</a>
+        <button id="cal-file" class="btn" type="button">Apple or Outlook</button>
+      </div>
+      <p class="hint">Apple or Outlook downloads a small calendar file. Open it to add the potluck.</p>
+      <div class="dialog-actions">
+        <button id="cal-close" class="btn" type="button">Close</button>
+      </div>
+    </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
