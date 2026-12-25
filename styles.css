@@ -454,6 +454,9 @@ dialog h2 { font-size: 2.3rem; line-height: 1; }
 .cat-row .cat-ideas { grid-column: 1 / -1; min-height: 2.3rem; font-size: 0.92rem; }
 .cat-rows > .cat-row + .cat-row { margin-top: 1rem; }
 .cat-row input { margin: 0; }
+.cat-row .cat-nolimit { grid-column: 1 / -1; }
+.cat-row .cat-nolimit label { min-height: 1.75rem; font-size: 0.92rem; }
+.cat-row .cat-want:disabled { opacity: 0.45; }
 .cat-rows + .btn { margin-top: 0.75rem; }
 
 .toast {

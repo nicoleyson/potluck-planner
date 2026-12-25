@@ -894,11 +894,22 @@ function syncWhoFields() {
   const who = isHost() ? form.who.value : 'me';
   $('name-wrap').hidden = who !== 'other';
   if (isHost() && !editing) {
-    $('dish-save').textContent = who === 'me' ? 'Add my dish' : who === 'open' ? 'Add to the list' : 'Assign dish';
+    syncSaveLabel();
   }
   // Asking for several things at once only makes sense for new requests.
   $('dish-hint').hidden = !(who === 'open' && !editing);
   renderIdeas();
+}
+
+// Which button and note fit what the form is doing right now.
+function dishWording() {
+  const form = $('dish-form');
+  const cat = categories().find((c) => c.id === form.cat.value);
+  return { editing: Boolean(editing), who: isHost() ? form.who.value : 'me', food: L.isFood(cat) };
+}
+
+function syncSaveLabel() {
+  $('dish-save').textContent = L.saveLabel(dishWording());
 }
 
 function renderIdeas() {
@@ -911,6 +922,7 @@ function renderIdeas() {
   form.dish.placeholder = food ? 'Roasted squash salad' : 'Steam Deck, Uno, a speaker';
   $('dish-tags').hidden = !food;
   if (!food) form.querySelectorAll('input[name="tag"]').forEach((box) => { box.checked = false; });
+  syncSaveLabel();
   $('ideas').hidden = !ideas.length;
   $('idea-list').replaceChildren(...ideas.map((idea) =>
     el('button', {
@@ -959,7 +971,6 @@ function openDishDialog({ cat, dish, assign, request, tags, forName } = {}) {
   $('dish-title').textContent =
     !dish ? (request ? 'Request a dish' : assign ? 'Assign a dish' : 'What are you bringing?')
     : mine ? 'Edit your dish' : 'Edit dish';
-  $('dish-save').textContent = dish ? 'Save changes' : 'Add my dish';
   // A dish a host gave you (or your family) goes back on the list; one you added yourself is removed.
   const handBack = Boolean(dish) && Boolean(dish.uid) && Boolean(dish.by) && dish.by !== dish.uid && !host;
   $('dish-pass').hidden = !handBack;
@@ -1028,7 +1039,7 @@ async function submitDish(e) {
   // Bringing something means you're coming.
   if (!editing && who === 'me' && rsvpOf(account.uid) !== 'yes') saveMe({ rsvp: 'yes' }).catch(console.error);
   $('dish-dialog').close();
-  toast(editing ? 'Changes saved' : who === 'me' ? 'Dish added' : who === 'open' ? 'Added to the list' : 'Dish assigned');
+  toast(L.savedText({ ...dishWording(), who }));
 }
 
 async function changeDish(value, done) {
@@ -1062,10 +1073,25 @@ async function claimDish(dish) {
 function catRow(cat = { id: shortId(), name: '', want: 2, ideas: '' }) {
   const row = el('div', { class: 'cat-row', 'data-id': cat.id },
     el('input', { class: 'cat-name', value: cat.name, maxlength: 40, placeholder: 'Salads', 'aria-label': 'Category name' }),
-    el('input', { class: 'cat-want', type: 'number', min: 0, max: 30, value: cat.want, inputmode: 'numeric', 'aria-label': 'How many are needed' }),
+    el('input', { class: 'cat-want', type: 'number', min: 1, max: 30, value: cat.want, inputmode: 'numeric', 'aria-label': 'How many are needed' }),
     el('button', { class: 'btn small danger', type: 'button', text: 'Remove', onclick: () => row.remove() }),
+    el('div', { class: 'checks cat-nolimit' },
+      el('label', {}, el('input', { class: 'cat-open', type: 'checkbox' }), 'No limit: bring as many as you like')),
     el('input', { class: 'cat-ideas', value: cat.ideas || '', maxlength: 300, placeholder: 'Ideas to suggest, separated by commas (optional)', 'aria-label': `Ideas to suggest for ${cat.name || 'this category'}` }),
   );
+  // "No limit" is a section with no number to reach: nothing in it ever shows
+  // as open or still needed.
+  const want = row.querySelector('.cat-want');
+  const open = row.querySelector('.cat-open');
+  const sync = () => {
+    want.disabled = open.checked;
+    if (open.checked) want.value = '';
+    else if (!Number(want.value)) want.value = 2;
+  };
+  open.checked = !L.cleanWant(cat.want);
+  open.addEventListener('change', sync);
+  want.disabled = open.checked;
+  if (open.checked) want.value = '';
   return row;
 }
 
@@ -1137,7 +1163,7 @@ async function submitHost(e) {
   [...$('cat-rows').children].forEach((row, order) => {
     const name = row.querySelector('.cat-name').value.trim();
     if (!name) return;
-    const want = Math.max(0, Math.min(30, Number(row.querySelector('.cat-want').value) || 0));
+    const want = L.cleanWant(row.querySelector('.cat-want').value, row.querySelector('.cat-open').checked);
     cats[row.dataset.id] = { name, want, order, ideas: row.querySelector('.cat-ideas').value.trim() };
   });
   // Only these fields are sent, so a co-host never touches who the host is.

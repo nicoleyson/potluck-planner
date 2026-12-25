@@ -125,6 +125,47 @@ describe('categories and dishes', () => {
     assert.equal(after.total, before.total);
   });
 
+  test('the button only says "dish" for food', () => {
+    assert.equal(L.saveLabel({ who: 'me', food: true }), 'Add my dish');
+    assert.equal(L.saveLabel({ who: 'me', food: false }), 'Add it');
+    assert.equal(L.saveLabel({ who: 'uid:uid-damian', food: true }), 'Assign dish');
+    assert.equal(L.saveLabel({ who: 'other', food: false }), 'Assign it');
+    assert.equal(L.saveLabel({ who: 'open', food: false }), 'Add to the list');
+    assert.equal(L.saveLabel({ editing: true, who: 'me', food: false }), 'Save changes');
+    assert.equal(L.saveLabel(), 'Add my dish');
+  });
+  test('the note after saving only says "dish" for food', () => {
+    assert.equal(L.savedText({ who: 'me', food: true }), 'Dish added');
+    assert.equal(L.savedText({ who: 'me', food: false }), 'Added');
+    assert.equal(L.savedText({ who: 'other', food: true }), 'Dish assigned');
+    assert.equal(L.savedText({ who: 'other', food: false }), 'Assigned');
+    assert.equal(L.savedText({ who: 'open', food: true }), 'Added to the list');
+    assert.equal(L.savedText({ editing: true, food: false }), 'Changes saved');
+  });
+
+  test('a section set to no limit has no number to reach', () => {
+    assert.equal(L.cleanWant(4, true), 0);
+    assert.equal(L.cleanWant('', true), 0);
+    assert.equal(L.cleanWant('3'), 3);
+    assert.equal(L.cleanWant(''), 0);
+    assert.equal(L.cleanWant('lots'), 0);
+    assert.equal(L.cleanWant(-2), 0);
+    assert.equal(L.cleanWant(99), 30);
+  });
+  test('a food section with no limit is never short, but its dishes still count', () => {
+    const p = potluck();
+    const before = L.dishTotals(L.dishesByCategory(p.meta, p.dishes));
+    p.meta.categories.drinks = { name: 'Drinks', want: 0, order: 8 };
+    const empty = L.dishesByCategory(p.meta, p.dishes).find((g) => g.id === 'drinks');
+    assert.equal(empty.open, 0);
+    assert.deepEqual(L.dishTotals(L.dishesByCategory(p.meta, p.dishes)), before);
+    p.dishes.x1 = { dish: 'Eggnog', cat: 'drinks', uid: people.damian, name: 'Damian', ts: 9 };
+    p.dishes.x2 = { dish: 'Soda', cat: 'drinks', uid: people.nicole, name: 'Nicole', ts: 10 };
+    const after = L.dishTotals(L.dishesByCategory(p.meta, p.dishes));
+    assert.equal(after.needed, before.needed);
+    assert.equal(after.total, before.total + 2);
+  });
+
   test('each category knows what is taken, open and asked for', () => {
     const { meta, dishes } = potluck();
     const by = Object.fromEntries(L.dishesByCategory(meta, dishes).map((g) => [g.id, g]));

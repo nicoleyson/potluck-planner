@@ -70,6 +70,22 @@ export function dishesByCategory(meta, dishes = {}) {
   });
 }
 
+// The words on the form's button and in the note after saving. Only food is
+// called a dish: a Steam Deck is just "it".
+export function saveLabel({ editing = false, who = 'me', food = true } = {}) {
+  if (editing) return 'Save changes';
+  if (who === 'open') return 'Add to the list';
+  if (who === 'me') return food ? 'Add my dish' : 'Add it';
+  return food ? 'Assign dish' : 'Assign it';
+}
+
+export function savedText({ editing = false, who = 'me', food = true } = {}) {
+  if (editing) return 'Changes saved';
+  if (who === 'open') return 'Added to the list';
+  if (who === 'me') return food ? 'Dish added' : 'Added';
+  return food ? 'Dish assigned' : 'Assigned';
+}
+
 // How many dishes the potluck is after, and how many nobody has yet.
 export function dishTotals(groups) {
   return {
@@ -240,5 +256,9 @@ export const hostsKey = (email) => String(email || '').toLowerCase().replaceAll(
 
 // A name a host typed for someone who isn't on the site.
 export const cleanName = (text, max = 40) => String(text || '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+// How many of something a section is after. 0 means no limit.
+export const cleanWant = (value, noLimit = false) =>
+  (noLimit ? 0 : Math.max(0, Math.min(30, Math.round(Number(value)) || 0)));
 
 export const cleanSize = (value) => Math.max(1, Math.min(30, Math.round(Number(value)) || 1));
